@@ -1,22 +1,99 @@
 /* WeMasterTrade Training Portal - Shared Styles */
 :root {
-  --bg-primary: #0a0a16;
-  --bg-secondary: #0f0f24;
-  --bg-card: #13132a;
-  --bg-hover: #1a1a35;
+  /* Dark theme (default) — improved contrast */
+  --bg-primary: #0d0d1f;
+  --bg-secondary: #131328;
+  --bg-card: #18183a;
+  --bg-hover: #1f1f42;
   --gold: #FFD700;
   --gold-dark: #c9a800;
   --gold-light: #ffe55a;
-  --text-primary: #e8e8f0;
-  --text-secondary: #9090b0;
-  --text-muted: #5a5a7a;
-  --border: #1e1e3a;
+  --text-primary: #f0f0ff;
+  --text-secondary: #b4b4d4;
+  --text-muted: #6e6e96;
+  --border: #26264e;
   --border-gold: rgba(255, 215, 0, 0.3);
   --success: #00d68f;
   --danger: #ff3d71;
   --warning: #ffaa00;
   --sidebar-width: 280px;
   --header-height: 64px;
+}
+
+/* ======= LIGHT THEME ======= */
+[data-theme="light"] {
+  --bg-primary: #f4f5fb;
+  --bg-secondary: #ffffff;
+  --bg-card: #ffffff;
+  --bg-hover: #edeef8;
+  --gold: #b08a00;
+  --gold-dark: #8a6b00;
+  --gold-light: #c9a000;
+  --text-primary: #1a1a30;
+  --text-secondary: #4a4a70;
+  --text-muted: #8080a8;
+  --border: #deddf0;
+  --border-gold: rgba(160, 130, 0, 0.35);
+  --success: #008f5f;
+  --danger: #cc1a4a;
+  --warning: #b87800;
+}
+
+[data-theme="light"] body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .login-page {
+  background: radial-gradient(ellipse at center, #e8eaf8 0%, #f4f5fb 70%);
+}
+
+[data-theme="light"] .login-box {
+  box-shadow: 0 0 40px rgba(160,130,0,0.08), 0 20px 60px rgba(0,0,0,0.08);
+}
+
+[data-theme="light"] .welcome-banner {
+  background: linear-gradient(135deg, #fff 0%, #eef0fc 100%);
+}
+
+[data-theme="light"] .module-card:hover {
+  box-shadow: 0 8px 30px rgba(0,0,0,0.1);
+}
+
+[data-theme="light"] .btn-secondary {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .modal-content,
+[data-theme="light"] .card,
+[data-theme="light"] .info-box {
+  box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+}
+
+[data-theme="light"] ::-webkit-scrollbar-track { background: #eef0f8; }
+[data-theme="light"] ::-webkit-scrollbar-thumb { background: rgba(160,130,0,0.3); }
+
+/* ======= THEME TOGGLE BUTTON ======= */
+.theme-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+  background: none;
+  border: none;
+  width: 100%;
+  text-align: left;
+  padding: 8px;
+  border-radius: 6px;
+  transition: all 0.2s;
+  margin-bottom: 4px;
+}
+.theme-toggle-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 * {

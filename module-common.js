@@ -1,5 +1,8 @@
 ﻿// ===== SHARED MODULE LOGIC =====
 
+// Apply saved theme immediately (before render) to prevent flash
+(function(){ try { var t=localStorage.getItem('wmt_theme')||'dark'; document.documentElement.setAttribute('data-theme',t); } catch(e){} })();
+
 function _lsSafe(key, value) {
   try { localStorage.setItem(key, value); } catch(e) {
     if (e.name === 'QuotaExceededError' || e.code === 22) {
@@ -647,6 +650,7 @@ function getSidebarHTML(activeModule) {
       </a>
     </nav>
     <div class="sidebar-footer">
+      <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()"></button>
       <button class="logout-btn" onclick="doLogout()">🚪 Sign Out</button>
     </div>`;
 }
@@ -866,3 +870,21 @@ function submitModProposal(pageInfo) {
   document.body.appendChild(toast);
   setTimeout(() => toast.remove(), 3000);
 }
+
+// ===== THEME =====
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme') || 'dark';
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('wmt_theme', next); } catch(e) {}
+  _updateThemeBtn();
+}
+
+function _updateThemeBtn() {
+  const btn = document.getElementById('themeToggleBtn');
+  if (!btn) return;
+  const isDark = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark';
+  btn.textContent = isDark ? '☀️ Light Mode' : '🌙 Dark Mode';
+}
+
+document.addEventListener('DOMContentLoaded', _updateThemeBtn);
