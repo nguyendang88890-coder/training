@@ -739,6 +739,7 @@ window.addEventListener('load', async function() {
   }
   updateSidebarProgress();
   initModProposalBtn();
+  if (typeof _updateThemeBtn === 'function') _updateThemeBtn();
 });
 
 // ===== MODERATOR CONTENT PROPOSAL =====

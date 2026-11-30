@@ -1,6 +1,7 @@
 ﻿<!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wmt_theme")||"dark");}catch(e){}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Final Exam | WMT Training</title>
@@ -468,7 +469,7 @@ function deleteQuestion(i) {
   const b=getExamQBank(); b.splice(i,1); saveExamQBank(b); renderAdminExamView();
 }
 function resetExamBank() {
-  if(!confirm('Reset to the default question set?\nAll changes will be lost.')) return;
+  if(!confirm('Reset to the default question set?All changes will be lost.')) return;
   saveExamQBank(QUESTION_BANK); renderAdminExamView();
 }
 
@@ -683,7 +684,7 @@ function _startExamTimer() {
       const submitBtn = document.getElementById('examSubmitBtn');
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.textContent = '⏳ Time\'s up — submitting…';
+        submitBtn.textContent = '⏳ Time's up — submitting…';
       }
       // Fill any unanswered with null, then submit ignoring the unanswered check
       _forceSubmitExam();

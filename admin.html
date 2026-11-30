@@ -1,6 +1,7 @@
 ﻿<!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wmt_theme")||"dark");}catch(e){}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Panel | WMT Training</title>
@@ -1197,12 +1198,12 @@ function getLeaderKeys(leaderRef, allUsers) {
   }
   // Prefix match: any stored leaderName whose first token equals this ref
   // e.g. ref="janny" also covers "janny giang", "janny - giang vu", "janny (quỳnh giang)"
-  const firstToken = ref.split(/[\s\-\(]+/)[0];
+  const firstToken = ref.split(/[s-(]+/)[0];
   if (firstToken.length >= 3) {
     for (const [, ud] of Object.entries(allUsers)) {
       if (!ud.leaderName) continue;
       const ln = normL(ud.leaderName);
-      if (ln.split(/[\s\-\(]+/)[0] === firstToken) keys.add(ln);
+      if (ln.split(/[s-(]+/)[0] === firstToken) keys.add(ln);
     }
   }
   keys.delete('');
@@ -1217,7 +1218,7 @@ function findLeaderEntry(leaderRef, allUsers) {
   );
   if (exact) return exact;
   // 2. First-word prefix: orphan like "janny giang" → match isLeader with username "janny"
-  const firstWord = ref.split(/[\s\-\(]+/)[0];
+  const firstWord = ref.split(/[s-(]+/)[0];
   if (firstWord.length >= 3) {
     const prefix = Object.entries(allUsers).find(([uname, ud]) =>
       ud.isLeader && normL(uname) === firstWord
@@ -1315,8 +1316,8 @@ async function fixAllDepartments() {
   populateFilterDropdowns();
   renderUsersTableBody();
 
-  const lines = changed.map(({ uname, old, fixed }) => `  ${uname}: "${old}" → "${fixed}"`).join('\n');
-  alert(`✅ Fixed ${changed.length} department name${changed.length > 1 ? 's' : ''}:\n\n${lines}`);
+  const lines = changed.map(({ uname, old, fixed }) => `  ${uname}: "${old}" → "${fixed}"`).join('');
+  alert(`✅ Fixed ${changed.length} department name${changed.length > 1 ? 's' : ''}:${lines}`);
 }
 
 // ===== USER FILTERS =====
@@ -1602,7 +1603,7 @@ function toggleAdminRole(uname) {
   if (uname === 'admin') { alert('Cannot change the role of the root admin account.'); return; }
   const isAdmin = users[uname].role === 'admin';
   const action = isAdmin ? 'Revoke Admin' : 'Grant Admin';
-  if (!confirm(`${action} for account "${uname}"?\n\n${isAdmin ? 'This account will become a trainee and lose admin access.' : 'This account will have full admin privileges.'}`)) return;
+  if (!confirm(`${action} for account "${uname}"?${isAdmin ? 'This account will become a trainee and lose admin access.' : 'This account will have full admin privileges.'}`)) return;
   const newRole = isAdmin ? 'trainee' : 'admin';
   users[uname].role = newRole;
   _lsSet('wmt_users_db', JSON.stringify(users));
@@ -1630,10 +1631,10 @@ async function migrateLeaderNames() {
   }
 
   const preview = updates.slice(0, 10).map(({uname, oldVal, newVal}) =>
-    `• ${uname}: "${oldVal}" → "${newVal}"`).join('\n')
-    + (updates.length > 10 ? `\n… and ${updates.length - 10} more users` : '');
+    `• ${uname}: "${oldVal}" → "${newVal}"`).join('')
+    + (updates.length > 10 ? `… and ${updates.length - 10} more users` : '');
 
-  if (!confirm(`Will update leaderName for ${updates.length} account${updates.length!==1?'s':''}:\n\n${preview}\n\nContinue?`)) return;
+  if (!confirm(`Will update leaderName for ${updates.length} account${updates.length!==1?'s':''}:${preview}Continue?`)) return;
 
   // Apply to localStorage
   for (const { uname, newVal } of updates) users[uname].leaderName = newVal;
@@ -1648,7 +1649,7 @@ async function migrateLeaderNames() {
       await Promise.all(promises);
       alert(`✅ Normalised leaderName for ${updates.length} account${updates.length!==1?'s':''} and saved to Firebase.`);
     } catch (e) {
-      alert(`⚠️ localStorage updated but Firebase write failed:\n${e.message}`);
+      alert(`⚠️ localStorage updated but Firebase write failed:${e.message}`);
     }
   } else {
     alert(`✅ Normalised leaderName for ${updates.length} account${updates.length!==1?'s':''} (localStorage only — Firebase not connected).`);
@@ -1659,7 +1660,7 @@ async function migrateLeaderNames() {
 }
 
 function resetUser(uname) {
-  if (!confirm(`Reset all progress for "${uname}"?\n\nThis will clear module progress, quiz results, exam data, and interview booking.`)) return;
+  if (!confirm(`Reset all progress for "${uname}"?This will clear module progress, quiz results, exam data, and interview booking.`)) return;
   dbRemove('wmt_progress_' + uname);
   dbRemove('wmt_exam_'      + uname);
   dbRemove('wmt_interview_' + uname);
@@ -1780,7 +1781,7 @@ function approveProposal(id) {
   renderProposalsTab();
   updateProposalsBadge();
   if (p.source === 'module') {
-    alert(`✅ Proposal approved.\n\n📌 Note: This is a content edit proposal for Module ${p.moduleId} — ${p.moduleName}.\nPlease update the corresponding HTML file manually.`);
+    alert(`✅ Proposal approved.📌 Note: This is a content edit proposal for Module ${p.moduleId} — ${p.moduleName}.Please update the corresponding HTML file manually.`);
   } else {
     alert('✅ Proposal approved and applied to the Question Bank.');
   }
@@ -1865,7 +1866,7 @@ function renderQuizTab() {
 }
 
 function resetQuiz(uname, moduleId) {
-  if (!confirm(`Reset Module ${moduleId} (${MODULE_LABELS[moduleId-1]}) quiz for "${uname}"?\nTrainee will be able to retake this quiz.`)) return;
+  if (!confirm(`Reset Module ${moduleId} (${MODULE_LABELS[moduleId-1]}) quiz for "${uname}"?Trainee will be able to retake this quiz.`)) return;
   // Remove quiz result from Firebase + localStorage
   dbRemove(`wmt_quiz_${uname}_m${moduleId}`);
   // Remove module done/score from progress; set retake flag so trainee must record contact
@@ -1881,7 +1882,7 @@ function resetQuiz(uname, moduleId) {
 }
 
 function resetAllQuizzes(uname) {
-  if (!confirm(`Reset all quizzes for "${uname}"?\nTrainee will be able to retake all 7 module quizzes.`)) return;
+  if (!confirm(`Reset all quizzes for "${uname}"?Trainee will be able to retake all 7 module quizzes.`)) return;
   const p = getUserProgress(uname);
   for (let i = 1; i <= 7; i++) {
     dbRemove(`wmt_quiz_${uname}_m${i}`);
@@ -1898,10 +1899,10 @@ function deleteUser(uname) {
   const _du = getUsersDB();
   // Protect all admin accounts — revoke admin role first
   if (_du[uname] && _du[uname].role === 'admin') {
-    alert(`Cannot delete admin account "${uname}".\nPlease revoke Admin role first, then delete.`);
+    alert(`Cannot delete admin account "${uname}".Please revoke Admin role first, then delete.`);
     return;
   }
-  if (!confirm(`Delete user "${uname}"?\n\nThis will permanently remove their account and all data.`)) return;
+  if (!confirm(`Delete user "${uname}"?This will permanently remove their account and all data.`)) return;
   const users = getUsersDB();
   delete users[uname];
   _lsSet('wmt_users_db', JSON.stringify(users));
@@ -2274,7 +2275,7 @@ function saveExamReset() {
   const ex     = getExamData(uname);
 
   if (action === 'full_reset') {
-    if (!confirm(`Reset ALL Final Exam data for "${uname}"?\nUser will start over with 2 fresh attempts.`)) return;
+    if (!confirm(`Reset ALL Final Exam data for "${uname}"?User will start over with 2 fresh attempts.`)) return;
     dbRemove('wmt_exam_' + uname);
 
   } else if (action === 'restore_attempt1') {
@@ -2284,7 +2285,7 @@ function saveExamReset() {
 
   } else if (action === 'unlock_only') {
     // Keep fail1 data but clear the lockout date so user can retry immediately
-    if (!confirm(`Unlock the 3-day waiting period for "${uname}"?\nUser will be able to take attempt 2 immediately.`)) return;
+    if (!confirm(`Unlock the 3-day waiting period for "${uname}"?User will be able to take attempt 2 immediately.`)) return;
     const updated = { ...ex };
     // Remove fail1Date to bypass lockout check — keep score/attempts so attempt 2 rules still apply
     delete updated.fail1Date;
@@ -2298,7 +2299,7 @@ function saveExamReset() {
 
   // Remind admin that user must refresh their page
   setTimeout(() => {
-    alert(`✅ Exam reset for "${uname}".\n\n📌 Ask user "${uname}" to refresh (F5) exam.html for changes to take effect.`);
+    alert(`✅ Exam reset for "${uname}".📌 Ask user "${uname}" to refresh (F5) exam.html for changes to take effect.`);
   }, 200);
 }
 
@@ -2568,7 +2569,7 @@ function rejectRs(un,m) {
 
 function resetRs(un, m) {
   const ud=getUsersDB()[un];
-  if(!confirm(`Remove ${fmtMonth(m)} reschedule request for "${ud?.fullName||un}"?\n\nThe user can submit a new request after this.`)) return;
+  if(!confirm(`Remove ${fmtMonth(m)} reschedule request for "${ud?.fullName||un}"?The user can submit a new request after this.`)) return;
   const rs=getRS(un);
   delete rs[m];
   if(Object.keys(rs).length===0) dbRemove('wmt_monthly_reschedule_'+un);
@@ -2649,7 +2650,7 @@ function parseSlackCard() {
   }
 
   // Normalise: remove bold/italic markdown, split into lines
-  const lines = raw.split('\n').map(l => l.replace(/\*+/g, '').trim()).filter(Boolean);
+  const lines = raw.split('').map(l => l.replace(/*+/g, '').trim()).filter(Boolean);
 
   // Build a label→value map (handles "Label: Value" and "Label:Value")
   const map = {};
@@ -2812,7 +2813,7 @@ function copyText(elementId) {
 function copyBoth() {
   const u = document.getElementById('caResultUsername')?.textContent || '';
   const p = document.getElementById('caResultPassword')?.textContent || '';
-  const text = `Username: ${u}\nPassword: ${p}`;
+  const text = `Username: ${u}Password: ${p}`;
   navigator.clipboard.writeText(text).then(() => {
     const btn = document.querySelector('button[onclick="copyBoth()"]');
     if (btn) { const orig = btn.textContent; btn.textContent = '✓ Copied!'; setTimeout(() => { btn.textContent = orig; }, 1500); }

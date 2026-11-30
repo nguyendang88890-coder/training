@@ -1,7 +1,8 @@
 ﻿<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+  <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wmt_theme")||"dark");}catch(e){}</script>
+  <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Monthly Test | WMT Training</title>
 <link rel="stylesheet" href="style.css">
@@ -516,7 +517,7 @@ function generateTest(month) {
 }
 
 function regenTest(m) {
-  if (!confirm(`Regenerate test for ${fmtMonth(m)}?\n\nNote: If trainees are currently taking the test, they may encounter errors. Regenerate before the test period begins.`)) return;
+  if (!confirm(`Regenerate test for ${fmtMonth(m)}?Note: If trainees are currently taking the test, they may encounter errors. Regenerate before the test period begins.`)) return;
   const r = generateTest(m);
   const msgs = [];
   if (r.bdcs?.error)   msgs.push('BD/CS: ' + r.bdcs.error);
@@ -524,7 +525,7 @@ function regenTest(m) {
   if (r.bdcs && !r.bdcs.error)   msgs.push(`✅ BD/CS: ${r.bdcs.mcq} MCQ (${r.bdcs.liet} Liet) + ${r.bdcs.essay} Essay`);
   if (r.others && !r.others.error) msgs.push(`✅ Others: ${r.others.mcq} MCQ`);
   if (!r.bdcs && !r.others) msgs.push('⚠️ No question bank uploaded yet.');
-  alert('Test generation result:\n\n' + msgs.join('\n'));
+  alert('Test generation result:' + msgs.join(''));
   renderSetupTab();
 }
 function getSubmission(un, month) {
@@ -625,7 +626,7 @@ function parseQBankFile(file, group, allowEssay) {
       const ws  = wb.Sheets[wb.SheetNames[0]];
       const raw = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
       if (raw.length < 2) { alert('File contains no data.'); return; }
-      const hdr = raw[0].map(h=>String(h).toLowerCase().replace(/[_\s]/g,''));
+      const hdr = raw[0].map(h=>String(h).toLowerCase().replace(/[_s]/g,''));
       // Exact match first, then substring fallback so "điểm(0-4)" still matches "điểm"
       const col = (...names) => {
         for (const n of names) { const i=hdr.indexOf(n); if(i>=0) return i; }
@@ -645,7 +646,7 @@ function parseQBankFile(file, group, allowEssay) {
       if (qCol < 0) { alert('Question column not found. Please check the column names.'); return; }
       if (ptsCol < 0) {
         const foundHdrs = raw[0].join(', ');
-        if (!confirm(`⚠️ Points column not found!\n\nDetected headers: ${foundHdrs}\n\nExpected one of: Points, Điểm, Diem, Pts, Score\n\nAll questions will have 0 points. Continue anyway?`)) return;
+        if (!confirm(`⚠️ Points column not found!Detected headers: ${foundHdrs}Expected one of: Points, Điểm, Diem, Pts, ScoreAll questions will have 0 points. Continue anyway?`)) return;
       }
       const questions = [];
       for (let i=1; i<raw.length; i++) {
@@ -683,8 +684,8 @@ function parseQBankFile(file, group, allowEssay) {
             (group==='others' && r.others && !r.others.error)) regenCount++;
       });
       const regenMsg = regenCount > 0
-        ? `\n✅ Test regenerated for ${regenCount} month(s): ${months.join(', ')}`
-        : '\n⚠️ No test months configured yet.';
+        ? `✅ Test regenerated for ${regenCount} month(s): ${months.join(', ')}`
+        : '⚠️ No test months configured yet.';
       alert(`Upload successful: ${questions.length} questions, ${totalPoints} points.${regenMsg}`);
       renderQBankTab();
     } catch(err) { alert('File read error: '+err.message); }
@@ -1035,7 +1036,7 @@ function exportModScoresExcel() {
   XLSX.utils.book_append_sheet(wb, wsBDCS, 'BD & CS');
   XLSX.utils.book_append_sheet(wb, wsOth,  'Other Departments');
 
-  const monthLabel = fmtMonth(month).replace(/\s+/g, '_');
+  const monthLabel = fmtMonth(month).replace(/s+/g, '_');
   XLSX.writeFile(wb, `WMT_Monthly_Scores_${monthLabel}.xlsx`);
 }
 
@@ -1182,7 +1183,7 @@ function openProposeMonthlyAddQ(group) {
 }
 
 function openProposeSchedule(month) {
-  const note = prompt(`Propose Schedule Edit for ${fmtMonth(month)}:\n\nDescribe the change you want to propose:`);
+  const note = prompt(`Propose Schedule Edit for ${fmtMonth(month)}:Describe the change you want to propose:`);
   if (!note) return;
   const mc = getMC();
   addProposal({
@@ -2311,7 +2312,7 @@ function kwPreScoreModal() {
       hintEl.style.display = 'block';
     }
   }
-  if (!anyKeywords) alert('No keywords configured for any essay question.\nConfigure via ✏️ Edit Questions → Essay question → Keywords field.');
+  if (!anyKeywords) alert('No keywords configured for any essay question.Configure via ✏️ Edit Questions → Essay question → Keywords field.');
 }
 
 function saveEssayTemplate() {
@@ -2537,7 +2538,7 @@ function openEssayModal(un, month) {
 
 async function aiGradeOne(qid) {
   const key = getGeminiKey();
-  if (!key) { alert('Gemini API key not set.\nGo to Admin Panel → Settings to add your key.'); return; }
+  if (!key) { alert('Gemini API key not set.Go to Admin Panel → Settings to add your key.'); return; }
   const ctx = _essayCtx;
   if (!ctx) return;
   const q = ctx.essayMap[qid];
@@ -2557,7 +2558,7 @@ async function aiGradeOne(qid) {
 
 Question: ${q.text}
 Max Points: ${q.maxPts}
-${q.rubric ? `Rubric / Criteria:\n${q.rubric}` : '(No rubric provided — grade on overall relevance and accuracy)'}
+${q.rubric ? `Rubric / Criteria:${q.rubric}` : '(No rubric provided — grade on overall relevance and accuracy)'}
 
 Student Answer:
 ${q.ans || '(No answer provided)'}
@@ -2583,7 +2584,7 @@ Respond ONLY with valid JSON (no markdown fences, no extra text):
     }
     const data   = await res.json();
     const raw    = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const cleaned = raw.replace(/```json\n?|\n?```/g, '').trim();
+    const cleaned = raw.replace(/```json?|?```/g, '').trim();
     const result  = JSON.parse(cleaned);
     const score   = Math.min(Math.max(Math.round(Number(result.score)), 0), q.maxPts);
 
@@ -2603,7 +2604,7 @@ Respond ONLY with valid JSON (no markdown fences, no extra text):
 
 async function aiGradeAll() {
   const key = getGeminiKey();
-  if (!key) { alert('Gemini API key not set.\nGo to Admin Panel → Settings to add your key.'); return; }
+  if (!key) { alert('Gemini API key not set.Go to Admin Panel → Settings to add your key.'); return; }
   const ctx = _essayCtx;
   if (!ctx) return;
   const btn = document.getElementById('aiGradeAllBtn');
@@ -2986,7 +2987,7 @@ function doExport(sheetsData, sheetNames, filename) {
     });
     XLSX.writeFile(wb,filename+'.xlsx');
   } else {
-    const csv=sheetsData[0].map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+    const csv=sheetsData[0].map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('');
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8;'}));
     a.download=filename+'.csv'; a.click();
@@ -3081,9 +3082,9 @@ function deleteSubmission(un, month) {
   const sub = getSubmission(un, month);
   if (!sub) { alert('No submission found.'); return; }
   const confirmed = confirm(
-    `Delete ${un}'s submission for ${fmtMonth(month)}?\n\n` +
-    `Submitted: ${fmtDT(sub.submittedAt)}\n` +
-    `This will also remove their score for this month.\n\n` +
+    `Delete ${un}'s submission for ${fmtMonth(month)}?` +
+    `Submitted: ${fmtDT(sub.submittedAt)}` +
+    `This will also remove their score for this month.` +
     `The user will be able to retake the test.`
   );
   if (!confirmed) return;
@@ -3357,7 +3358,7 @@ function rejectRs(un,m) {
 function resetRs(un, m) {
   const ud = getUsersDB()[un];
   const name = ud?.fullName || un;
-  if (!confirm(`Remove ${fmtMonth(m)} reschedule request for "${name}"?\n\nAfter reset, the user can submit a new request for this month.`)) return;
+  if (!confirm(`Remove ${fmtMonth(m)} reschedule request for "${name}"?After reset, the user can submit a new request for this month.`)) return;
   const rs = getRS(un);
   delete rs[m];
   // If no more months left, remove the whole key; otherwise save the trimmed object
@@ -3469,7 +3470,7 @@ function resetSuppRs(un, suppId) {
   const ud   = getUsersDB()[un];
   const name = ud?.fullName || un;
   const supp = getSS()[suppId];
-  if (!confirm(`Remove extension request for "${name}" (${supp?.note||'Supplementary'})?\n\nThe user can submit a new request after this.`)) return;
+  if (!confirm(`Remove extension request for "${name}" (${supp?.note||'Supplementary'})?The user can submit a new request after this.`)) return;
   const rs = getSuppRS(un);
   delete rs[suppId];
   if (Object.keys(rs).length === 0) { dbRemove(`wmt_supp_reschedule_${un}`); } else { saveSuppRS(un, rs); }

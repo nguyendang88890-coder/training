@@ -1,40 +1,41 @@
 ﻿<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+  <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wmt_theme")||"dark");}catch(e){}</script>
+  <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Exam Results — WeMasterTrade Training</title>
 <link rel="stylesheet" href="style.css">
 <style>
-body { background: #0a0a16; color: #e0e0e0; font-family: 'Segoe UI', sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
-.results-card { background: #0f0f1e; border: 1px solid #1e1e3a; border-radius: 16px; max-width: 640px; width: 100%; padding: 48px 40px; text-align: center; }
-.logo { font-size: 22px; font-weight: 800; color: #FFD700; letter-spacing: 1px; margin-bottom: 32px; }
+body { background: var(--bg-primary); color: var(--text-primary); font-family: 'Segoe UI', sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.results-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; max-width: 640px; width: 100%; padding: 48px 40px; text-align: center; }
+.logo { font-size: 22px; font-weight: 800; color: var(--gold); letter-spacing: 1px; margin-bottom: 32px; }
 .result-icon { font-size: 72px; margin-bottom: 16px; }
 .result-title { font-size: 28px; font-weight: 700; margin-bottom: 8px; }
-.result-title.pass { color: #FFD700; }
-.result-title.fail { color: #ff4d4d; }
-.result-title.disqualified { color: #888; }
-.score-display { background: rgba(255,215,0,0.07); border: 1px solid rgba(255,215,0,0.2); border-radius: 12px; padding: 20px; margin: 24px 0; }
-.score-number { font-size: 48px; font-weight: 800; color: #FFD700; }
-.score-label { font-size: 14px; color: #888; margin-top: 4px; }
-.result-msg { color: #aaa; font-size: 15px; line-height: 1.7; margin: 20px 0; }
+.result-title.pass { color: var(--gold); }
+.result-title.fail { color: var(--danger); }
+.result-title.disqualified { color: var(--text-muted); }
+.score-display { background: rgba(255,215,0,0.07); border: 1px solid var(--border-gold); border-radius: 12px; padding: 20px; margin: 24px 0; }
+.score-number { font-size: 48px; font-weight: 800; color: var(--gold); }
+.score-label { font-size: 14px; color: var(--text-muted); margin-top: 4px; }
+.result-msg { color: var(--text-secondary); font-size: 15px; line-height: 1.7; margin: 20px 0; }
 /* Interview Form */
-.interview-section { background: rgba(255,215,0,0.04); border: 1px solid rgba(255,215,0,0.15); border-radius: 12px; padding: 28px; margin-top: 28px; text-align: left; }
-.interview-section h3 { color: #FFD700; font-size: 17px; margin-bottom: 16px; text-align: center; }
+.interview-section { background: rgba(255,215,0,0.04); border: 1px solid var(--border-gold); border-radius: 12px; padding: 28px; margin-top: 28px; text-align: left; }
+.interview-section h3 { color: var(--gold); font-size: 17px; margin-bottom: 16px; text-align: center; }
 .form-group { margin-bottom: 16px; }
-.form-group label { display: block; font-size: 13px; color: #aaa; margin-bottom: 6px; font-weight: 600; }
-.form-group input, .form-group select { width: 100%; padding: 10px 14px; background: #0a0a16; border: 1px solid #2a2a4a; border-radius: 8px; color: #e0e0e0; font-size: 14px; box-sizing: border-box; }
-.form-group input:focus, .form-group select:focus { outline: none; border-color: #FFD700; }
-.btn-submit { width: 100%; padding: 13px; background: linear-gradient(135deg, #FFD700, #FFA500); color: #0a0a16; font-weight: 800; font-size: 15px; border: none; border-radius: 10px; cursor: pointer; margin-top: 8px; transition: opacity .2s; }
+.form-group label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; font-weight: 600; }
+.form-group input, .form-group select { width: 100%; padding: 10px 14px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; color: var(--text-primary); font-size: 14px; box-sizing: border-box; }
+.form-group input:focus, .form-group select:focus { outline: none; border-color: var(--gold); }
+.btn-submit { width: 100%; padding: 13px; background: linear-gradient(135deg, var(--gold), var(--gold-dark)); color: #0a0a16; font-weight: 800; font-size: 15px; border: none; border-radius: 10px; cursor: pointer; margin-top: 8px; transition: opacity .2s; }
 .btn-submit:hover { opacity: 0.88; }
-.submitted-msg { background: rgba(76,175,80,0.12); border: 1px solid rgba(76,175,80,0.3); border-radius: 10px; padding: 20px; margin-top: 20px; text-align: center; color: #4caf50; font-weight: 600; display: none; }
+.submitted-msg { background: rgba(0,214,143,0.12); border: 1px solid rgba(0,214,143,0.3); border-radius: 10px; padding: 20px; margin-top: 20px; text-align: center; color: var(--success); font-weight: 600; display: none; }
 /* Retry section */
-.retry-section { background: rgba(255,77,77,0.06); border: 1px solid rgba(255,77,77,0.2); border-radius: 12px; padding: 24px; margin-top: 24px; }
-.countdown-box { font-size: 32px; font-weight: 800; color: #ff6b6b; margin: 12px 0; }
-.countdown-label { font-size: 13px; color: #888; }
+.retry-section { background: rgba(255,61,113,0.06); border: 1px solid rgba(255,61,113,0.2); border-radius: 12px; padding: 24px; margin-top: 24px; }
+.countdown-box { font-size: 32px; font-weight: 800; color: var(--danger); margin: 12px 0; }
+.countdown-label { font-size: 13px; color: var(--text-muted); }
 /* Disqualified */
-.disq-section { background: rgba(100,100,100,0.06); border: 1px solid #2a2a2a; border-radius: 12px; padding: 24px; margin-top: 24px; }
-.btn-back { display: inline-block; margin-top: 24px; padding: 11px 28px; border: 1px solid rgba(255,215,0,0.3); border-radius: 8px; color: #FFD700; text-decoration: none; font-size: 14px; font-weight: 600; transition: background .2s; }
+.disq-section { background: rgba(100,100,100,0.06); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-top: 24px; }
+.btn-back { display: inline-block; margin-top: 24px; padding: 11px 28px; border: 1px solid var(--border-gold); border-radius: 8px; color: var(--gold); text-decoration: none; font-size: 14px; font-weight: 600; transition: background .2s; }
 .btn-back:hover { background: rgba(255,215,0,0.08); }
 </style>
 </head>
