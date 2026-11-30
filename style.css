@@ -65,6 +65,34 @@
   color: var(--text-primary);
 }
 
+/* Force form inputs to use theme variables in light mode
+   (overrides hardcoded inline styles like background:#0a0a16) */
+[data-theme="light"] input:not([type="submit"]):not([type="button"]):not([type="checkbox"]):not([type="radio"]),
+[data-theme="light"] select,
+[data-theme="light"] textarea {
+  background-color: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+/* Modal / overlay panels */
+[data-theme="light"] .modal,
+[data-theme="light"] [class*="modal"],
+[data-theme="light"] [id*="Modal"],
+[data-theme="light"] .notif-panel,
+[data-theme="light"] .proposal-modal {
+  background: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+/* Inline-styled cancel/secondary buttons */
+[data-theme="light"] button[style*="rgba(255,255,255"] {
+  background: var(--bg-hover) !important;
+  color: var(--text-secondary) !important;
+  border-color: var(--border) !important;
+}
+
 [data-theme="light"] .modal-content,
 [data-theme="light"] .card,
 [data-theme="light"] .info-box {
