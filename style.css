@@ -26,14 +26,14 @@
   --bg-secondary: #ffffff;
   --bg-card: #ffffff;
   --bg-hover: #edeef8;
-  --gold: #b08a00;
-  --gold-dark: #8a6b00;
-  --gold-light: #c9a000;
+  --gold: #C4950D;
+  --gold-dark: #9A730A;
+  --gold-light: #D9A820;
   --text-primary: #1a1a30;
   --text-secondary: #4a4a70;
   --text-muted: #8080a8;
   --border: #deddf0;
-  --border-gold: rgba(160, 130, 0, 0.35);
+  --border-gold: rgba(180, 140, 15, 0.4);
   --success: #008f5f;
   --danger: #cc1a4a;
   --warning: #b87800;
