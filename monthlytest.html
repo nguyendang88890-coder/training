@@ -3982,7 +3982,7 @@ function renderTraineeReschedule() {
 
   const [y,mo]=m.split('-');
   const minDate=`${y}-${mo}-01`;
-  const maxDate=new Date(+y,+mo,0).toISOString().split('T')[0];
+  const _last=new Date(+y,+mo,0); const maxDate=`${_last.getFullYear()}-${String(_last.getMonth()+1).padStart(2,'0')}-${String(_last.getDate()).padStart(2,'0')}`;
 
   if (existing) {
     const now = Date.now();
