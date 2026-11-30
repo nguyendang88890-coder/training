@@ -2584,7 +2584,7 @@ Respond ONLY with valid JSON (no markdown fences, no extra text):
     }
     const data   = await res.json();
     const raw    = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const cleaned = raw.replace(/```json?|?```/g, '').trim();
+    const cleaned = raw.replace(/```json?|```/g, '').trim();
     const result  = JSON.parse(cleaned);
     const score   = Math.min(Math.max(Math.round(Number(result.score)), 0), q.maxPts);
 
