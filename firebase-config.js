@@ -357,8 +357,8 @@ async function _syncCore() {
     }
 
     // ── Step 5: submissions ──
-    // Admin/mod: only current + previous month, strip questionSnapshot + essayAnswers
-    //   (they only need scores/grading data, not the full answer snapshots).
+    // Admin/mod: only current + previous month, strip questionSnapshot only.
+    //   essayAnswers is kept — admins need it for essay grading in monthlytest.html.
     // Trainees: only their own current + previous month, keep full submission.
     const _subNow  = new Date();
     const _subPrev = new Date(_subNow.getFullYear(), _subNow.getMonth() - 1, 1);
@@ -378,10 +378,7 @@ async function _syncCore() {
         Object.entries(snap.val()).forEach(([month, sub]) => {
           if (!_subKeep.has(month)) return; // skip old months
           // strip questionSnapshot for everyone (large, re-derivable from gentest/qbank)
-          // strip essayAnswers for admin/mod (trainees may want to review their own answers)
-          const toStore = isPriv
-            ? { ...sub, questionSnapshot: undefined, essayAnswers: undefined }
-            : { ...sub, questionSnapshot: undefined };
+          const toStore = { ...sub, questionSnapshot: undefined };
           _lsSet(`wmt_sub_${u}_${month}`, JSON.stringify(toStore));
         });
       } catch(e) { console.warn(`[Firebase] submissions sync failed (${u}):`, e.message); }
