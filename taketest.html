@@ -658,7 +658,7 @@ function renderQuestion(q, idx) {
   // MCQ
   const opts = Object.entries(q.opts || {}).filter(([,v])=>v);
   const _optsJson = JSON.stringify(q.opts || {}).replace(/'/g,"&#39;").replace(/"/g,"&quot;");
-  const _qTextEsc = (q.text||'').replace(//g,'').replace(/`/g,'`').replace(/${/g,'${').replace(/'/g,"&#39;");
+  const _qTextEsc = (q.text||'').replace(/\\/g,'\\\\').replace(/`/g,'\\`').replace(/\$\{/g,'\\${').replace(/'/g,"&#39;");
   return `<div class="q-card" id="qcard_${q.id}">
     <div class="q-num">
       Question ${idx+1}
@@ -666,7 +666,7 @@ function renderQuestion(q, idx) {
       ${q.isLiet ? '<span class="q-tag liet">⚠ Liet Points</span>' : ''}
       <span class="q-tag pts">${q.points}pts</span>
       <button class="q-translate-btn" title="Xem tiếng Việt"
-        onclick="toggleQTranslation(this, `${_qTextEsc}`, ${_optsJson})">🌐 VI</button>
+        onclick="toggleQTranslation(this, \`${_qTextEsc}\`, ${_optsJson})">🌐 VI</button>
     </div>
     <div class="q-text">${q.text}</div>
     <div class="q-opts">
@@ -742,7 +742,7 @@ function startTimer(deadlineTs) {
 
 // ===== SUBMIT =====
 function autoSubmit() {
-  alert('⏰ Time's up! Your test will be submitted automatically.');
+  alert("⏰ Time's up! Your test will be submitted automatically.");
   doSubmit(true);
 }
 
