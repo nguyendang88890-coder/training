@@ -253,23 +253,30 @@ async function _syncCore() {
   try {
     const curUser = localStorage.getItem('wmt_user') || '';
 
-    // ── Step 1: fetch users. Admins get all users; trainees only get own record
-    // to prevent localStorage quota overflow (all-users blob can be 200-500 KB).
+    // ── Step 1: fetch users ──
+    // Pre-login (curUser empty): must fetch all users so the login form can verify credentials.
+    // Admin/mod: fetch all users.
+    // Trainees: only fetch own record to avoid inflating localStorage.
     try {
-      const mySnap = await window.FDB.ref(`users/${curUser}`).once('value');
-      if (mySnap.exists()) {
-        const myData  = mySnap.val();
-        const myRole  = myData.role || '';
-        const mePriv  = myRole === 'admin' || myRole === 'mod';
-        if (mePriv) {
-          const allSnap = await window.FDB.ref('users').once('value');
-          if (allSnap.exists()) _lsSet('wmt_users_db', JSON.stringify(allSnap.val()));
-        } else {
-          // Trainees: merge own record into existing db (keep others' stale data intact
-          // but don't balloon storage with a fresh full download every sync).
-          const existing = JSON.parse(localStorage.getItem('wmt_users_db') || '{}');
-          existing[curUser] = myData;
-          _lsSet('wmt_users_db', JSON.stringify(existing));
+      if (!curUser) {
+        // Not logged in yet — load full users list so login can verify any username/password
+        const allSnap = await window.FDB.ref('users').once('value');
+        if (allSnap.exists()) _lsSet('wmt_users_db', JSON.stringify(allSnap.val()));
+      } else {
+        const mySnap = await window.FDB.ref(`users/${curUser}`).once('value');
+        if (mySnap.exists()) {
+          const myData  = mySnap.val();
+          const myRole  = myData.role || '';
+          const mePriv  = myRole === 'admin' || myRole === 'mod';
+          if (mePriv) {
+            const allSnap = await window.FDB.ref('users').once('value');
+            if (allSnap.exists()) _lsSet('wmt_users_db', JSON.stringify(allSnap.val()));
+          } else {
+            // Trainees: merge own record into existing db
+            const existing = JSON.parse(localStorage.getItem('wmt_users_db') || '{}');
+            existing[curUser] = myData;
+            _lsSet('wmt_users_db', JSON.stringify(existing));
+          }
         }
       }
     } catch(e) { console.warn('[Firebase] users sync failed:', e.message); }
