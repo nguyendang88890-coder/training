@@ -1198,12 +1198,12 @@ function getLeaderKeys(leaderRef, allUsers) {
   }
   // Prefix match: any stored leaderName whose first token equals this ref
   // e.g. ref="janny" also covers "janny giang", "janny - giang vu", "janny (quỳnh giang)"
-  const firstToken = ref.split(/[s-(]+/)[0];
+  const firstToken = ref.split(/[-\s(]+/)[0];
   if (firstToken.length >= 3) {
     for (const [, ud] of Object.entries(allUsers)) {
       if (!ud.leaderName) continue;
       const ln = normL(ud.leaderName);
-      if (ln.split(/[s-(]+/)[0] === firstToken) keys.add(ln);
+      if (ln.split(/[-\s(]+/)[0] === firstToken) keys.add(ln);
     }
   }
   keys.delete('');
@@ -1218,7 +1218,7 @@ function findLeaderEntry(leaderRef, allUsers) {
   );
   if (exact) return exact;
   // 2. First-word prefix: orphan like "janny giang" → match isLeader with username "janny"
-  const firstWord = ref.split(/[s-(]+/)[0];
+  const firstWord = ref.split(/[-\s(]+/)[0];
   if (firstWord.length >= 3) {
     const prefix = Object.entries(allUsers).find(([uname, ud]) =>
       ud.isLeader && normL(uname) === firstWord
@@ -2650,7 +2650,7 @@ function parseSlackCard() {
   }
 
   // Normalise: remove bold/italic markdown, split into lines
-  const lines = raw.split('').map(l => l.replace(/*+/g, '').trim()).filter(Boolean);
+  const lines = raw.split('\n').map(l => l.replace(/\*+/g, '').trim()).filter(Boolean);
 
   // Build a label→value map (handles "Label: Value" and "Label:Value")
   const map = {};
