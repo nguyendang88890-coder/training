@@ -275,6 +275,7 @@ function _backfillSnapshot(sub) {
 }
 
 document.addEventListener('DOMContentLoaded', async function() {
+  try {
   if (!CUR_USER) { location.href = 'index.html'; return; }
   if (ALL_USERS[CUR_USER]?.role === 'admin') { location.href = 'monthlytest.html'; return; }
   _lsClean(); // purge stale data on every page load
@@ -502,6 +503,11 @@ document.addEventListener('DOMContentLoaded', async function() {
   }
   renderTest(new Date(endD).getTime());
   startGentestListener();
+  } catch(err) {
+    console.error('[taketest] init error:', err);
+    const pc = document.getElementById('pageContent');
+    if (pc) pc.innerHTML = `<div style="background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:40px 32px;text-align:center;"><div style="font-size:2.5rem;margin-bottom:14px;">⚠️</div><div style="color:var(--text-secondary);font-size:0.95rem;line-height:1.6;">Failed to load test. Please refresh the page.<br><small style="color:var(--text-muted);">${err.message || ''}</small></div><a href="monthlytest.html" class="btn btn-secondary" style="text-decoration:none;margin-top:20px;display:inline-block;padding:10px 24px;">← Back to Monthly Test</a></div>`;
+  }
 });
 
 // ===== REAL-TIME GENTEST LISTENER =====

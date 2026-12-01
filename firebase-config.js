@@ -127,11 +127,20 @@ function _lsSet(key, value) {
 // ── Purge stale / oversized data ──────────────────────────────────────────
 // Removes: other users' data (for trainees), gentest/draft older than 2 months,
 // full question banks (trainees never need them — gentest is the subset).
+// force=true (called on QuotaExceededError): also strips wmt_users_db to own record.
 function _lsClean(force) {
   const usersDB = JSON.parse(localStorage.getItem('wmt_users_db') || '{}');
   const curUser = localStorage.getItem('wmt_user') || '';
   const curRole = usersDB[curUser]?.role || '';
   const isPriv  = curRole === 'admin' || curRole === 'mod';
+
+  // Aggressive: trim wmt_users_db to current user only (saves 200-500 KB for trainees)
+  if (force && curUser && !isPriv && Object.keys(usersDB).length > 1) {
+    const myData = usersDB[curUser];
+    if (myData) {
+      try { localStorage.setItem('wmt_users_db', JSON.stringify({ [curUser]: myData })); } catch(e) {}
+    }
+  }
 
   // YYYY-MM two months ago
   const now  = new Date();
@@ -244,10 +253,25 @@ async function _syncCore() {
   try {
     const curUser = localStorage.getItem('wmt_user') || '';
 
-    // ── Step 1: fetch users first so role is known for the rest ──
+    // ── Step 1: fetch users. Admins get all users; trainees only get own record
+    // to prevent localStorage quota overflow (all-users blob can be 200-500 KB).
     try {
-      const snap = await window.FDB.ref('users').once('value');
-      if (snap.exists()) _lsSet('wmt_users_db', JSON.stringify(snap.val()));
+      const mySnap = await window.FDB.ref(`users/${curUser}`).once('value');
+      if (mySnap.exists()) {
+        const myData  = mySnap.val();
+        const myRole  = myData.role || '';
+        const mePriv  = myRole === 'admin' || myRole === 'mod';
+        if (mePriv) {
+          const allSnap = await window.FDB.ref('users').once('value');
+          if (allSnap.exists()) _lsSet('wmt_users_db', JSON.stringify(allSnap.val()));
+        } else {
+          // Trainees: merge own record into existing db (keep others' stale data intact
+          // but don't balloon storage with a fresh full download every sync).
+          const existing = JSON.parse(localStorage.getItem('wmt_users_db') || '{}');
+          existing[curUser] = myData;
+          _lsSet('wmt_users_db', JSON.stringify(existing));
+        }
+      }
     } catch(e) { console.warn('[Firebase] users sync failed:', e.message); }
 
     const usersDB  = JSON.parse(localStorage.getItem('wmt_users_db') || '{}');
