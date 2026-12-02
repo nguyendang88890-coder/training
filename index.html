@@ -500,12 +500,13 @@ document.addEventListener('keydown', function(e) {
 });
 
 // ===== REGISTER =====
-function doRegister() {
+async function doRegister() {
   const u   = document.getElementById('regUsername').value.trim().toLowerCase();
   const p   = document.getElementById('regPassword').value;
   const c   = document.getElementById('regConfirm').value;
   const err = document.getElementById('regError');
   const ok  = document.getElementById('regSuccess');
+  const btn = document.querySelector('#registerPanel .btn-primary');
 
   err.textContent = '';
   ok.textContent  = '';
@@ -546,15 +547,24 @@ function doRegister() {
     testGroup:    'auto',
     createdAt:    new Date().toISOString()
   };
-  users[u] = newUser;
-  // Per-user set — only writes the new user, never touches other accounts
-  _lsSet('wmt_users_db', JSON.stringify(users));
+
+  // Save to Firebase first — must succeed before we consider registration complete
   if (window.FDB) {
-    window.FDB.ref('users/' + u).set(newUser)
-      .catch(e => console.warn('[WMT] register Firebase error:', e.message));
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Creating account…'; }
+    try {
+      await window.FDB.ref('users/' + u).set(newUser);
+    } catch(e) {
+      console.error('[WMT] register Firebase error:', e.message);
+      if (btn) { btn.disabled = false; btn.textContent = 'Create Account'; }
+      err.textContent = 'Could not save account — please check your connection and try again.';
+      return;
+    }
+    if (btn) { btn.disabled = false; btn.textContent = 'Create Account'; }
   }
 
-  // Auto-login
+  // Firebase write confirmed — now persist locally and auto-login
+  users[u] = newUser;
+  _lsSet('wmt_users_db', JSON.stringify(users));
   _lsSet('wmt_user', u);
   ok.textContent = '✓ Account created! Signing you in…';
   setTimeout(() => {

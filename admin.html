@@ -2749,7 +2749,7 @@ function closeCreateModal(refresh) {
   if (refresh) { renderAdminPanel(); populateFilterDropdowns(); }
 }
 
-function adminCreateAccount() {
+async function adminCreateAccount() {
   const u       = (document.getElementById('caUsername').value || '').trim().toLowerCase();
   const errEl   = document.getElementById('caError');
   errEl.style.display = 'none';
@@ -2776,7 +2776,6 @@ function adminCreateAccount() {
       const sel = document.getElementById('caLeader');
       if (!sel.value) return '';
       const opt = sel.options[sel.selectedIndex];
-      // Store display name (workName/fullName) to stay consistent with manual entry
       return opt ? (opt.textContent.split(' (@')[0].trim()) : sel.value;
     })(),
     isLeader:     false,
@@ -2785,12 +2784,25 @@ function adminCreateAccount() {
     createdBy:    localStorage.getItem('wmt_user') || 'admin',
   };
 
+  // Save to Firebase first — must succeed before showing success screen
+  if (window.FDB) {
+    const saveBtn = document.querySelector('#createAccountModal .btn-primary');
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '⏳ Saving…'; }
+    try {
+      await window.FDB.ref('users/' + u).set(newUser);
+    } catch(e) {
+      console.error('[WMT] create account Firebase error:', e.message);
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Create Account'; }
+      errEl.textContent = 'Could not save to Firebase — please check connection and try again.';
+      errEl.style.display = '';
+      return;
+    }
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Create Account'; }
+  }
+
+  // Firebase write confirmed — persist locally and show credentials
   users[u] = newUser;
   _lsSet('wmt_users_db', JSON.stringify(users));
-  if (window.FDB) {
-    window.FDB.ref('users/' + u).set(newUser)
-      .catch(e => console.warn('[WMT] create account Firebase error:', e.message));
-  }
 
   // Show success with credentials
   document.getElementById('caResultUsername').textContent = u;
