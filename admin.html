@@ -2388,7 +2388,7 @@ function openEditUser(uname) {
 }
 function closeEditUser() { document.getElementById('editUserModal').classList.remove('show'); }
 
-function saveEditUser() {
+async function saveEditUser() {
   const uname = document.getElementById('editUsername').value;
   const users = getUsersDB();
   if (!users[uname]) return;
@@ -2416,8 +2416,23 @@ function saveEditUser() {
   if (newPw) patch.password = newPw;
 
   Object.assign(users[uname], patch);
+
+  // Write FULL user object (not just patch) so accounts missing from Firebase are restored
+  if (window.FDB) {
+    const saveBtn = document.getElementById('editUserModal').querySelector('.btn-primary');
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '⏳ Saving…'; }
+    try {
+      await window.FDB.ref('users/' + uname).set(users[uname]);
+    } catch(e) {
+      console.error('[WMT] saveEditUser Firebase error:', e.message);
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Changes'; }
+      err.textContent = 'Failed to save to Firebase — please check connection and try again.';
+      return;
+    }
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Changes'; }
+  }
+
   _lsSet('wmt_users_db', JSON.stringify(users));
-  if (window.FDB) window.FDB.ref('users/' + uname).update(patch);
   closeEditUser();
   renderAdminPanel();
 }
