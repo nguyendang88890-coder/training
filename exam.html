@@ -852,12 +852,24 @@ async function submitExam(force = false) {
       es.disqualified = true;
     }
   }
+  // Write to localStorage immediately (synchronous)
   saveExamState(es);
 
   const p = getProgress();
   p.examScore = score;
   p.examPassed = passed;
   saveProgress(p);
+
+  // Await Firebase write before redirecting so the page navigation
+  // doesn't cancel the in-flight request (which would leave Firebase
+  // empty and cause the next sync to wipe the localStorage state).
+  if (window.FDB) {
+    try {
+      await window.FDB.ref('exam/' + getUser()).set(es);
+    } catch(e) {
+      console.error('[WMT] exam state Firebase write failed:', e.message);
+    }
+  }
 
   window.location.href = `results.html?score=${score}&passed=${passed}`;
 }

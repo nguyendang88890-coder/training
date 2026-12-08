@@ -331,7 +331,7 @@ async function _syncCore() {
     const perUserPaths = [];
     syncUsers.forEach(u => {
       perUserPaths.push({ fb: `progress/${u}`,       ls: `wmt_progress_${u}`,           clearable: false });
-      perUserPaths.push({ fb: `exam/${u}`,            ls: `wmt_exam_${u}`,               clearable: true  });
+      perUserPaths.push({ fb: `exam/${u}`,            ls: `wmt_exam_${u}`,               clearable: false });
       perUserPaths.push({ fb: `interview/${u}`,       ls: `wmt_interview_${u}`,          clearable: true  });
       perUserPaths.push({ fb: `reschedule/${u}`,      ls: `wmt_monthly_reschedule_${u}`, clearable: true  });
       perUserPaths.push({ fb: `supp_reschedule/${u}`, ls: `wmt_supp_reschedule_${u}`,    clearable: true  });
