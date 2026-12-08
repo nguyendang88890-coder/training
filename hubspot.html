@@ -582,8 +582,15 @@ const HS_GATE_SECONDS = 45 * 60; // 45 minutes
       m + ':' + String(s).padStart(2, '0');
   }
 
-  _hsTick(); // run immediately so display is correct on load
-  const _hsInterval = setInterval(_hsTick, 1000);
+  // If user already spent 45+ min (elapsed ≥ gate), unlock immediately.
+  // Check BEFORE defining _hsInterval so we avoid a TDZ crash inside _hsTick.
+  var _hsInterval; // var — hoisted as undefined so clearInterval(_hsInterval) is a no-op before assignment
+  if (Math.floor((Date.now() - startTs) / 1000) >= HS_GATE_SECONDS) {
+    _hsUnlockBtn();
+  } else {
+    _hsTick(); // initial display (remaining > 0 here — no clearInterval call)
+    _hsInterval = setInterval(_hsTick, 1000);
+  }
 })();
 
 function _hsUnlockBtn() {
