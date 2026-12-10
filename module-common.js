@@ -522,7 +522,8 @@ function getSidebarHTML(activeModule) {
     { id: 5, icon: '💰', title: 'Financial Products',  file: 'module5.html' },
     { id: 6, icon: '🤝', title: 'Introducing Partner', file: 'module6.html' },
     { id: 7, icon: '⚖️', title: 'Compliance & Risk',   file: 'module7.html' },
-    { id: 8, icon: '⭐', title: 'Review Policy',        file: 'module8.html' }
+    { id: 8, icon: '⭐', title: 'Review Policy',        file: 'module8.html' },
+    { id: 9, icon: '🖥️', title: 'Platform Practice',   file: 'module9.html' }
   ];
   const user    = localStorage.getItem('wmt_user') || 'Trainee';
   const users   = getUsersDB();
@@ -751,6 +752,8 @@ const _MOD_PAGE_MAP = {
   'module5.html': { moduleId: 5, moduleName: 'Financial Products' },
   'module6.html': { moduleId: 6, moduleName: 'Introducing Partner' },
   'module7.html': { moduleId: 7, moduleName: 'Compliance & Risk' },
+  'module8.html': { moduleId: 8, moduleName: 'Review Policy' },
+  'module9.html': { moduleId: 9, moduleName: 'Platform Practice' },
   'exam.html':    { moduleId: 0, moduleName: 'Final Exam' },
   'monthlytest.html': { moduleId: 0, moduleName: 'Monthly Test' },
   'leader.html':      { moduleId: 0, moduleName: 'Leader Dashboard' },

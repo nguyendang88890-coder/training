@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wmt_theme")||"dark");}catch(e){}</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Module 9 — Platform Practice | WMT Training</title>
+  <link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+<div class="app-layout">
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <div class="main-content">
+    <div class="top-bar">
+      <button class="hamburger" onclick="toggleSidebar()">☰</button>
+      <span class="top-bar-title">Module 9 — Platform Practice (MT5 &amp; cTrader)</span>
+      <div class="top-bar-actions">
+        <a href="index.html" class="btn btn-secondary" style="padding:6px 14px;font-size:0.82rem;">← Dashboard</a>
+        <div id="_wmtLangSwitcher" class="lang-switcher">
+          <button class="lang-btn active" id="_langBtnEN" onclick="window._setLang&&window._setLang('en')">EN</button>
+          <button class="lang-btn" id="_langBtnVI" onclick="window._setLang&&window._setLang('vi')">VI</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-content animate-in">
+      <div class="module-header">
+        <div class="module-header-num">9</div>
+        <div class="module-header-info">
+          <h2>Platform Practice — MT5 &amp; cTrader</h2>
+          <p>Learn both trading platforms through hands-on practice and submit a video for review</p>
+          <p style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">🕒 Cập nhật lần cuối: 10/12/2026</p>
+        </div>
+      </div>
+
+      <!-- 9.1 Training Videos -->
+      <div class="content-section">
+        <h3>🎬 9.1 Watch the Platform Training Videos</h3>
+        <p>Before completing any practice tasks, you must watch all platform-related videos on the WMT Academy website. These cover the core features and workflows of both MetaTrader 5 and cTrader.</p>
+
+        <div class="callout gold">
+          <span class="callout-icon">📺</span>
+          <div class="callout-content">
+            <strong>Required: Watch all videos on the WMT Academy</strong>
+            <p style="margin-top:6px;">
+              <a href="https://my.wemastertrade.com/academy/understand-trading-platforms/metatrader5" target="_blank" style="color:var(--accent);font-weight:600;">
+                → WMT Academy — MetaTrader 5 Course
+              </a>
+            </p>
+            <p style="font-size:0.85rem;color:var(--text-muted);margin-top:4px;">Watch every lesson in the MT5 course before proceeding to the practice tasks below.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 9.2 Practice Tasks -->
+      <div class="content-section">
+        <h3>🖥️ 9.2 Practice Tasks</h3>
+        <p>Using your <strong>demo account</strong>, complete the following tasks on <strong>both MT5 and cTrader</strong>. Contact your team leader if you do not yet have a demo account.</p>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px;">
+          <!-- MT5 -->
+          <div style="background:rgba(0,120,255,0.07);border:1px solid rgba(0,120,255,0.25);border-radius:12px;padding:20px;">
+            <h4 style="color:#4fc3f7;margin-top:0;margin-bottom:12px;">MetaTrader 5 (MT5)</h4>
+            <ul style="margin:0;padding-left:20px;line-height:2.2;">
+              <li>Log in to the MT5 platform with your demo account</li>
+              <li>Place a <strong>Market Order</strong> (buy and sell)</li>
+              <li>Place a <strong>Buy Limit</strong> pending order</li>
+              <li>Place a <strong>Sell Limit</strong> pending order</li>
+              <li>Set <strong>Stop Loss (SL)</strong> and <strong>Take Profit (TP)</strong> on an order</li>
+              <li>Close an open position</li>
+              <li>View the <strong>Specification</strong> (contract details) of an instrument</li>
+            </ul>
+          </div>
+          <!-- cTrader -->
+          <div style="background:rgba(0,214,143,0.07);border:1px solid rgba(0,214,143,0.25);border-radius:12px;padding:20px;">
+            <h4 style="color:#00d68f;margin-top:0;margin-bottom:12px;">cTrader</h4>
+            <ul style="margin:0;padding-left:20px;line-height:2.2;">
+              <li>Log in to the cTrader platform with your demo account</li>
+              <li>Place a <strong>Market Order</strong> (buy and sell)</li>
+              <li>Place a <strong>Buy Limit</strong> pending order</li>
+              <li>Place a <strong>Sell Limit</strong> pending order</li>
+              <li>Set <strong>Stop Loss (SL)</strong> and <strong>Take Profit (TP)</strong> on an order</li>
+              <li>Close an open position</li>
+              <li>View the <strong>Symbol Details</strong> (specification) of an instrument</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout info" style="margin-top:16px;">
+          <span class="callout-icon">💡</span>
+          <div class="callout-content">
+            <strong>Tip</strong>
+            <p>Practice on demo — no real money is at risk. Take your time to understand each step before recording your video.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 9.3 Video Submission -->
+      <div class="content-section">
+        <h3>📹 9.3 Record &amp; Submit Your Practice Video</h3>
+        <p>After completing the practice tasks, record a screen-capture video demonstrating your work. The video must show <strong>both MT5 and cTrader</strong>.</p>
+
+        <div class="callout gold" style="margin-bottom:16px;">
+          <span class="callout-icon">🎯</span>
+          <div class="callout-content">
+            <strong>Your video must clearly show:</strong>
+            <ul style="margin:6px 0 0;padding-left:18px;line-height:2.0;">
+              <li>Opening and closing orders (market and pending) on both platforms</li>
+              <li>Setting SL and TP on an order</li>
+              <li>Viewing the symbol Specification / Symbol Details</li>
+            </ul>
+          </div>
+        </div>
+
+        <h4>How to Submit</h4>
+        <ol style="line-height:2.2;padding-left:20px;">
+          <li>Upload your video to <strong>Google Drive</strong> and set sharing to <em>"Anyone with the link can view"</em></li>
+          <li>Paste the link in the submission form below</li>
+          <li>Ralph will review and grade your submission</li>
+        </ol>
+
+        <!-- Submission Form -->
+        <div id="videoSubmitSection" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:20px;margin-top:16px;">
+          <div id="videoSubmitted" style="display:none;">
+            <div class="callout" style="background:rgba(0,214,143,0.1);border:1px solid rgba(0,214,143,0.3);border-radius:10px;padding:16px;margin:0;">
+              <span class="callout-icon">✅</span>
+              <div class="callout-content">
+                <strong style="color:#00d68f;">Video Submitted</strong>
+                <p id="submittedLinkDisplay" style="margin-top:6px;font-size:0.9rem;word-break:break-all;"></p>
+                <button onclick="editVideoSubmission()" class="btn btn-secondary" style="margin-top:10px;padding:6px 14px;font-size:0.82rem;">Edit Submission</button>
+              </div>
+            </div>
+          </div>
+          <div id="videoForm">
+            <label style="display:block;font-weight:600;margin-bottom:8px;">Google Drive Video Link</label>
+            <input type="url" id="videoLinkInput" placeholder="https://drive.google.com/..." style="width:100%;box-sizing:border-box;padding:10px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.05);color:var(--text-primary);font-size:0.95rem;outline:none;margin-bottom:12px;">
+            <div id="videoFormErr" style="color:#ff6b6b;font-size:0.85rem;margin-bottom:8px;display:none;"></div>
+            <button onclick="submitVideoLink()" class="btn btn-success" id="submitVideoBtn">📤 Submit Video</button>
+          </div>
+        </div>
+
+        <div class="callout" style="background:rgba(255,159,67,0.07);border:1px solid rgba(255,159,67,0.25);border-radius:10px;padding:14px;margin-top:16px;">
+          <span class="callout-icon">⏳</span>
+          <div class="callout-content">
+            <strong style="color:#ff9f43;">Grading</strong>
+            <p style="font-size:0.88rem;margin-top:4px;">Ralph will review your video and provide feedback. This module is marked complete once your submission is graded and approved.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mark Complete -->
+      <div class="mark-complete-bar">
+        <div class="mark-complete-text">
+          <h4>Ready to submit?</h4>
+          <p>Submit your video link above. This module is marked complete after Ralph reviews and approves your submission.</p>
+        </div>
+        <button class="btn btn-success" id="markCompleteBtn" onclick="markModuleRead()" style="display:none;">✓ Mark as Complete</button>
+        <div class="completed-check hidden" id="completedCheck">✅ Module Completed!</div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="module-common.js"></script>
+<script src="lang.js?v=6"></script>
+<script>
+document.getElementById('sidebar').innerHTML = getSidebarHTML(9);
+updateSidebarProgress();
+
+const _m9User = localStorage.getItem('wmt_user') || '';
+
+(function initModule9() {
+  const p = getProgress();
+  if (p['module9_done']) {
+    const btn = document.getElementById('markCompleteBtn');
+    const chk = document.getElementById('completedCheck');
+    if (btn) btn.style.display = 'none';
+    if (chk) chk.classList.remove('hidden');
+  }
+
+  // Load saved video link
+  const saved = localStorage.getItem('wmt_m9video_' + _m9User) || '';
+  if (saved) showSubmittedState(saved);
+})();
+
+function showSubmittedState(link) {
+  document.getElementById('videoForm').style.display = 'none';
+  document.getElementById('videoSubmitted').style.display = 'block';
+  const disp = document.getElementById('submittedLinkDisplay');
+  if (disp) disp.innerHTML = '🔗 <a href="' + escHtml(link) + '" target="_blank" style="color:var(--accent);">' + escHtml(link) + '</a>';
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function editVideoSubmission() {
+  document.getElementById('videoSubmitted').style.display = 'none';
+  document.getElementById('videoForm').style.display = 'block';
+  const saved = localStorage.getItem('wmt_m9video_' + _m9User) || '';
+  document.getElementById('videoLinkInput').value = saved;
+}
+
+function submitVideoLink() {
+  const link = (document.getElementById('videoLinkInput').value || '').trim();
+  const errEl = document.getElementById('videoFormErr');
+  errEl.style.display = 'none';
+  if (!link) { errEl.textContent = 'Please enter your Google Drive link.'; errEl.style.display = 'block'; return; }
+  if (!link.startsWith('http')) { errEl.textContent = 'Please enter a valid URL starting with http.'; errEl.style.display = 'block'; return; }
+
+  const btn = document.getElementById('submitVideoBtn');
+  btn.disabled = true; btn.textContent = '⏳ Submitting…';
+
+  localStorage.setItem('wmt_m9video_' + _m9User, link);
+  if (window.FDB && _m9User) {
+    window.FDB.ref('module9_videos/' + _m9User).set({ link: link, submittedAt: Date.now() })
+      .catch(function(e) { console.error('[WMT] module9 video submit error:', e.message); });
+  }
+
+  btn.disabled = false; btn.textContent = '📤 Submit Video';
+  showSubmittedState(link);
+}
+
+function markModuleRead() {
+  const p = getProgress();
+  p['module9_done'] = true;
+  dbWrite('wmt_progress_' + _m9User, JSON.stringify(p));
+  const btn = document.getElementById('markCompleteBtn');
+  const chk = document.getElementById('completedCheck');
+  if (btn) btn.style.display = 'none';
+  if (chk) chk.classList.remove('hidden');
+}
+</script>
+</body>
+</html>
