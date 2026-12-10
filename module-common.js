@@ -523,7 +523,7 @@ function getSidebarHTML(activeModule) {
     { id: 6, icon: '🤝', title: 'Introducing Partner', file: 'module6.html' },
     { id: 7, icon: '⚖️', title: 'Compliance & Risk',   file: 'module7.html' },
     { id: 8, icon: '⭐', title: 'Review Policy',        file: 'module8.html' },
-    { id: 9, icon: '🖥️', title: 'Platform Practice',   file: 'module9.html' }
+    { id: 9, icon: '🖥️', title: 'Platform Practice',   file: 'module9.html', bdcs: true }
   ];
   const user    = localStorage.getItem('wmt_user') || 'Trainee';
   const users   = getUsersDB();
@@ -579,7 +579,7 @@ function getSidebarHTML(activeModule) {
       <div class="nav-section-title">Training Modules</div>
       <a href="index.html" class="nav-item"><span class="nav-icon">🏠</span> Dashboard</a>
       <a href="about.html" class="nav-item ${activeModule === 'about' ? 'active' : ''}"><span class="nav-icon">🏢</span> About WMT <span style="font-size:0.6rem;font-weight:700;background:rgba(255,61,113,0.18);color:#ff6b8a;border:1px solid rgba(255,61,113,0.35);border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:middle;white-space:nowrap;">IMPORTANT</span></a>
-      ${modules.map(m => `
+      ${modules.filter(m => !m.bdcs || isBDCS || isAdmin || isMod).map(m => `
         <a href="${m.file}" class="nav-item ${m.id === activeModule ? 'active' : ''}" id="nav-m${m.id}">
           <span class="nav-icon">${m.icon}</span> <span>${m.title}</span>
           <span class="nav-badge" id="badge-m${m.id}">M${m.id}</span>

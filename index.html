@@ -257,6 +257,14 @@
         </a>
       </div>
 
+      <!-- Module 9: shown for BD/CS users, admins, and mods -->
+      <div id="module9NavSection" class="hidden">
+        <a href="module9.html" class="nav-item" id="nav-m9">
+          <span class="nav-icon">🖥️</span> <span>Platform Practice</span>
+          <span class="nav-badge" id="badge-m9">M9</span>
+        </a>
+      </div>
+
       <div class="nav-section-title">Assessment</div>
       <a href="exam.html" class="nav-item" id="nav-exam">
         <span class="nav-icon">📝</span> Final Exam
@@ -782,7 +790,7 @@ const MODULES = [
   { id: 6, title: 'Introducing Partner',    icon: '🤝', file: 'module6.html' },
   { id: 7, title: 'Compliance & Risk',      icon: '⚖️', file: 'module7.html' },
   { id: 8, title: 'Review Policy',          icon: '⭐', file: 'module8.html', reference: true },
-  { id: 9, title: 'Platform Practice',      icon: '🖥️', file: 'module9.html', reference: true }
+  { id: 9, title: 'Platform Practice',      icon: '🖥️', file: 'module9.html', reference: true, bdcs: true }
 ];
 
 // ===== DASHBOARD =====
@@ -853,6 +861,14 @@ function initDashboard(user) {
       const n = document.getElementById('nav-mHS');
       if (n) n.classList.add('completed');
     }
+    document.getElementById('module9NavSection').classList.remove('hidden');
+    const m9Done = getProgress()['module9_done'];
+    if (m9Done) {
+      const b9 = document.getElementById('badge-m9');
+      if (b9) { b9.textContent = '✓'; b9.style.background = 'rgba(0,214,143,0.15)'; b9.style.color = 'var(--success)'; }
+      const n9 = document.getElementById('nav-m9');
+      if (n9) n9.classList.add('completed');
+    }
   }
 
   const progress = getProgress();
@@ -864,6 +880,7 @@ function initDashboard(user) {
   grid.innerHTML = '';
 
   MODULES.forEach(m => {
+    if (m.bdcs && !showHubspot) return; // hide BD/CS-only modules for other users
     const key = `module${m.id}`;
     const completed = progress[key + '_done'];
     const score = progress[key + '_score'];
