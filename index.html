@@ -870,6 +870,15 @@ function initDashboard(user) {
       if (n9) n9.classList.add('completed');
     }
   }
+  // HubSpot nav — show for all users
+  document.getElementById('hubspotNavSection').classList.remove('hidden');
+  const _hsDoneNav = getProgress()['moduleHS_done'];
+  if (_hsDoneNav) {
+    const _bHS = document.getElementById('badge-mHS');
+    if (_bHS) { _bHS.textContent = '✓'; _bHS.style.background = 'rgba(0,214,143,0.15)'; _bHS.style.color = 'var(--success)'; }
+    const _nHS = document.getElementById('nav-mHS');
+    if (_nHS) _nHS.classList.add('completed');
+  }
 
   const progress = getProgress();
   let completedCount = 0;
@@ -946,27 +955,29 @@ function initDashboard(user) {
     </a>`;
   if (abtDone) completedCount++;
 
-  // BD/CS trainees: HubSpot is an additional required step
+  // HubSpot card — shown for all users; required for BD/CS only
   let totalSteps = 8; // 7 core modules + About WMT for everyone
+  const hsDone = !!progress['moduleHS_done'];
   if (isRegularBDCS) {
-    totalSteps = 9; // +HubSpot for BD/CS
-
-    // HubSpot card
-    const hsDone = !!progress['moduleHS_done'];
-    grid.innerHTML += `
-      <a href="hubspot.html" class="module-card ${hsDone ? 'completed' : ''}">
-        <div class="module-card-header">
-          <div class="module-number" style="font-size:0.75rem;letter-spacing:-0.5px;">${hsDone ? '✓' : 'HS'}</div>
-          <div>
-            <div class="module-title">HubSpot Training <span style="font-size:0.6rem;font-weight:700;background:rgba(255,122,89,0.12);color:#ff7a59;border:1px solid rgba(255,122,89,0.25);border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:middle;white-space:nowrap;">BD/CS</span></div>
-            <div class="module-meta">
-              <span class="status-badge ${hsDone ? 'completed' : 'pending'}">${hsDone ? '✓ Completed' : '○ Not Started'}</span>
-            </div>
-          </div>
-        </div>
-      </a>`;
+    totalSteps = 9; // +HubSpot counts as required step for BD/CS
     if (hsDone) completedCount++;
   }
+  const _hsBadgeLabel = isRegularBDCS ? 'REQUIRED' : 'REFERENCE';
+  const _hsBadgeStyle = isRegularBDCS
+    ? 'background:rgba(255,122,89,0.12);color:#ff7a59;border:1px solid rgba(255,122,89,0.25);'
+    : 'background:rgba(100,150,255,0.15);color:#6496ff;border:1px solid rgba(100,150,255,0.3);';
+  grid.innerHTML += `
+    <a href="hubspot.html" class="module-card ${hsDone ? 'completed' : ''}">
+      <div class="module-card-header">
+        <div class="module-number" style="font-size:0.75rem;letter-spacing:-0.5px;">${hsDone ? '✓' : 'HS'}</div>
+        <div>
+          <div class="module-title">HubSpot Training <span style="font-size:0.6rem;font-weight:700;${_hsBadgeStyle}border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:middle;white-space:nowrap;">${_hsBadgeLabel}</span></div>
+          <div class="module-meta">
+            <span class="status-badge ${hsDone ? 'completed' : 'pending'}">${hsDone ? '✓ Read' : '○ Not Read'}</span>
+          </div>
+        </div>
+      </div>
+    </a>`;
 
   const pct = Math.round((completedCount / totalSteps) * 100);
   document.getElementById('statCompleted').textContent = completedCount;
