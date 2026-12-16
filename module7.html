@@ -279,12 +279,12 @@ const questions = [
   {
     q: "What is the consequence of Tick Scalping if detected?",
     opts: [
-      "Account will be reset without reducing the profit sharing ratio",
+      "If profitable: payout refused, account reset, profit share reduced to 25% on next payout",
       "A 7-day account suspension",
       "Immediate account termination with no refund",
       "A 10% penalty fee"
     ],
-    explain: "Tick scalping is strictly prohibited because it's a mechanical strategy that profits from system delays rather than genuine trading analysis. WeMasterTrade resets such accounts without reducing the profit sharing ratio to maintain platform integrity."
+    explain: "When tick scalping (exploiting quote latency) is detected and the account is profitable, WeMasterTrade will refuse the payout, reset the account, and reduce the profit share to 25% on the next payout. If the account is at a loss, no action is taken. This is a restricted practice, not an outright prohibition — casual scalping is permitted."
   },
   {
     q: "How are Indonesia and Thailand clients different from clients in other countries?",

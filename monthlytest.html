@@ -4029,12 +4029,21 @@ function renderTraineeReschedule() {
             <span style="opacity:0.75;">You may submit a new request below.</span>
            </div>`;
       const testStatus = getStatusFor(cfg, isBDCS(ALL_USERS[CUR_USER]||{}));
-      const statusNote = testStatus==='expired'
-        ? `<div style="font-size:0.78rem;background:rgba(255,61,113,0.08);border:1px solid rgba(255,61,113,0.2);border-radius:6px;padding:7px 12px;margin-bottom:14px;color:var(--danger);">⌛ The test window for <strong>${fmtMonth(m)}</strong> has ended. You can still submit a reschedule request — Admin will review it and open a personal test window for you.</div>`
-        : testStatus==='active'
-        ? `<div style="font-size:0.78rem;background:rgba(255,170,0,0.08);border:1px solid rgba(255,170,0,0.2);border-radius:6px;padding:7px 12px;margin-bottom:14px;color:var(--warning);">⏰ The <strong>${fmtMonth(m)}</strong> test is currently ongoing. You can still submit a reschedule request — Admin will review it and open a personal test window for you.</div>`
-        : testStatus==='upcoming'
-        ? `<div style="font-size:0.78rem;background:rgba(100,150,255,0.08);border:1px solid rgba(100,150,255,0.2);border-radius:6px;padding:7px 12px;margin-bottom:14px;color:#6496ff;">⏳ The <strong>${fmtMonth(m)}</strong> test hasn't started yet. You can still submit an early reschedule request if needed.</div>`
+      if (testStatus === 'active' || testStatus === 'expired') {
+        const msg = testStatus === 'active'
+          ? `The <strong>${fmtMonth(m)}</strong> test is currently ongoing. Reschedule requests must be submitted before the test starts.`
+          : `The test window for <strong>${fmtMonth(m)}</strong> has ended. Reschedule requests are only accepted before the test starts.`;
+        el.innerHTML=`<div class="reschedule-card">
+          <h4>🔄 Request Test Reschedule</h4>
+          ${prevNote}
+          <div style="font-size:0.85rem;padding:10px 14px;background:rgba(255,61,113,0.07);border:1px solid rgba(255,61,113,0.2);border-radius:8px;color:var(--danger);line-height:1.6;">
+            ⛔ ${msg}
+          </div>
+        </div>`;
+        return;
+      }
+      const statusNote = testStatus==='upcoming'
+        ? `<div style="font-size:0.78rem;background:rgba(100,150,255,0.08);border:1px solid rgba(100,150,255,0.2);border-radius:6px;padding:7px 12px;margin-bottom:14px;color:#6496ff;">⏳ The <strong>${fmtMonth(m)}</strong> test hasn't started yet. You can submit an early reschedule request if needed.</div>`
         : '';
       el.innerHTML=`
         <div class="reschedule-card">
@@ -4068,11 +4077,19 @@ function renderTraineeReschedule() {
 
   const _rsUserIsBdcs = isBDCS(ALL_USERS[CUR_USER] || {});
   const testStatus = getStatusFor(cfg, _rsUserIsBdcs);
-  const statusNote = testStatus === 'expired'
-    ? `<div style="font-size:0.78rem;background:rgba(255,61,113,0.08);border:1px solid rgba(255,61,113,0.2);border-radius:6px;padding:7px 12px;margin-bottom:14px;color:var(--danger);">⌛ The test window for <strong>${fmtMonth(m)}</strong> has ended. You can still submit a reschedule request — Admin will review it and open a personal test window for you.</div>`
-    : testStatus === 'active'
-    ? `<div style="font-size:0.78rem;background:rgba(255,170,0,0.08);border:1px solid rgba(255,170,0,0.2);border-radius:6px;padding:7px 12px;margin-bottom:14px;color:var(--warning);">⏰ The <strong>${fmtMonth(m)}</strong> test is currently ongoing. You can still submit a reschedule request — Admin will review it and open a personal test window for you.</div>`
-    : testStatus === 'upcoming'
+  if (testStatus === 'active' || testStatus === 'expired') {
+    const msg = testStatus === 'active'
+      ? `The <strong>${fmtMonth(m)}</strong> test is currently ongoing. Reschedule requests must be submitted before the test starts.`
+      : `The test window for <strong>${fmtMonth(m)}</strong> has ended. Reschedule requests are only accepted before the test starts.`;
+    el.innerHTML=`<div class="reschedule-card">
+      <h4>🔄 Request Test Reschedule</h4>
+      <div style="font-size:0.85rem;padding:10px 14px;background:rgba(255,61,113,0.07);border:1px solid rgba(255,61,113,0.2);border-radius:8px;color:var(--danger);line-height:1.6;">
+        ⛔ ${msg}
+      </div>
+    </div>`;
+    return;
+  }
+  const statusNote = testStatus === 'upcoming'
     ? `<div style="font-size:0.78rem;background:rgba(100,150,255,0.08);border:1px solid rgba(100,150,255,0.2);border-radius:6px;padding:7px 12px;margin-bottom:14px;color:#6496ff;">⏳ The <strong>${fmtMonth(m)}</strong> test hasn't started yet. You can submit an early reschedule request if needed.</div>`
     : '';
 
