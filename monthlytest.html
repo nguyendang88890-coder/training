@@ -488,7 +488,10 @@ function generateTest(month) {
         month, generatedAt: new Date().toISOString(),
         questions, totalPoints: totalPts,
         mcqCount: pickedMCQ.length, essayCount: pickedEssay.length,
-        lietCount: pickedLiet.length
+        lietCount: pickedLiet.length,
+        // Per-user MCQ randomization: full bank pool re-shuffled per user; essays fixed for all
+        mcqPool: qbBDCS.questions.filter(q=>q.type==='MCQ'),
+        essayQuestions: pickedEssay,
       });
       results.bdcs = { mcq: pickedMCQ.length, essay: pickedEssay.length, liet: pickedLiet.length };
     }
@@ -507,7 +510,10 @@ function generateTest(month) {
       saveGenTest('others', month, {
         month, generatedAt: new Date().toISOString(),
         questions, totalPoints: totalPts,
-        mcqCount: picked.length, essayCount: 0
+        mcqCount: picked.length, essayCount: 0,
+        // Per-user MCQ randomization: full bank MCQ pool for per-user shuffle
+        mcqPool: qbOthers.questions.filter(q=>q.type==='MCQ'),
+        essayQuestions: [],
       });
       results.others = { mcq: picked.length };
     }
@@ -3344,6 +3350,13 @@ function confirmApproveRs(un, m) {
   rs[m].processedAt = new Date().toISOString();
   rs[m].approvedBy = CUR_USER || '';
   saveRS(un, rs);
+  // Clear per-user locked questions so they get a fresh random MCQ set for the rescheduled window
+  const prevSub = getSubmission(un, m);
+  if (prevSub && !prevSub.submittedAt) {
+    delete prevSub.questions;
+    delete prevSub.startedAt;
+    saveSubmission(un, m, prevSub);
+  }
   document.getElementById('approveRsModal').remove();
   updateRsBadge(); renderRescheduleTab();
 }

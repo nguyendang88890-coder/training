@@ -259,11 +259,14 @@ function _resolveMonthState() {
   return true;
 }
 
-// Helper: backfill questionSnapshot from live qbank into an existing submission
+// Helper: backfill questionSnapshot from per-user locked questions (or group qbank as fallback)
 function _backfillSnapshot(sub) {
-  if (sub.questionSnapshot || !_qbank?.questions) return;
+  if (sub.questionSnapshot) return;
+  // Prefer per-user locked question set so snapshot matches what user actually answered
+  const qSource = sub.questions || _qbank?.questions;
+  if (!qSource) return;
   const snapshot = {};
-  _qbank.questions.forEach(q => {
+  qSource.forEach(q => {
     snapshot[q.id] = {
       text: q.text, type: q.type, isLiet: !!q.isLiet, points: q.points,
       ...(q.type === 'MCQ' ? { opts: q.opts, correct: q.correct } : {}),
@@ -486,6 +489,47 @@ document.addEventListener('DOMContentLoaded', async function() {
     return;
   }
 
+  // === PER-USER MCQ RANDOMIZATION ===
+  // Only applies to regular monthly tests that have mcqPool (supp tests use group-level test as-is)
+  if (_qbank.mcqPool?.length && !_suppSchedule) {
+    const curSub = getSubmission(CUR_USER, _currentMonth);
+    if (curSub?.questions?.length) {
+      // Questions already locked — use user's specific set (prevents new random on reload)
+      const lockedTotalPts = curSub.questions.reduce((s,q)=>s+(q.points||0), 0);
+      _qbank = { ..._qbank, questions: curSub.questions, totalPoints: lockedTotalPts };
+    } else {
+      // First open — generate per-user MCQ selection and lock immediately
+      (function _lockUserTest() {
+        function _rnd(arr) {
+          const a = [...arr];
+          for (let i = a.length-1; i>0; i--) { const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+          return a;
+        }
+        const pool    = _rnd(_qbank.mcqPool);
+        const essays  = _qbank.essayQuestions || [];
+        const liet    = _qbank.lietCount  || 0;
+        const mcqQ    = _qbank.mcqCount   || pool.length;
+        const lietPicked   = _rnd(pool.filter(q=>q.isLiet)).slice(0, liet);
+        const normalPicked = pool.filter(q=>!q.isLiet).slice(0, Math.max(0, mcqQ - lietPicked.length));
+        const perUserQs    = _rnd([...lietPicked, ...normalPicked, ...essays]);
+        const totalPts     = perUserQs.reduce((s,q)=>s+(q.points||0), 0);
+
+        // Save locked questions to submission immediately
+        const initSub = curSub || {};
+        initSub.questions  = perUserQs;
+        initSub.startedAt  = initSub.startedAt || new Date().toISOString();
+        // Write synchronously to localStorage first (guaranteed), then Firebase async
+        try { localStorage.setItem('wmt_sub_'+CUR_USER+'_'+_currentMonth, JSON.stringify(initSub)); } catch(e) {}
+        if (window.FDB) {
+          FDB.ref(`submissions/${CUR_USER}/${_currentMonth}`).set(initSub).catch(()=>{});
+        }
+
+        _qbank = { ..._qbank, questions: perUserQs, totalPoints: totalPts };
+      })();
+    }
+  }
+  // === END PER-USER MCQ RANDOMIZATION ===
+
   if (_suppSchedule) {
     document.getElementById('pageTitle').textContent = _suppSchedule.note || 'Supplementary Test';
     // Insert a supplementary banner below the top bar
@@ -522,6 +566,9 @@ function startGentestListener() {
     const fresh = snap.val();
     // Only act if user is still mid-test (not yet submitted)
     if (!document.getElementById('questionsWrap')) return;
+    // Skip if user has per-user locked questions — gentest changes don't affect their set
+    const liveS = getSubmission(CUR_USER, _currentMonth);
+    if (liveS?.questions?.length) return;
     // Skip if nothing actually changed
     if (JSON.stringify(fresh) === JSON.stringify(_qbank)) return;
 
