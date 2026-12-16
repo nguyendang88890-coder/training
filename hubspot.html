@@ -34,13 +34,13 @@
         </div>
       </div>
 
-      <!-- Access gate â€” shown only to non-BD/CS users via JS -->
-      <div id="accessDenied" class="content-section hidden">
-        <div class="callout" style="border-color:var(--warning);background:rgba(245,158,11,0.07);">
-          <span class="callout-icon">âš ï¸</span>
+      <!-- Reference note for non-BD/CS — shown by JS -->
+      <div id="hsRefNote" class="content-section hidden">
+        <div class="callout" style="border-color:rgba(100,150,255,0.4);background:rgba(100,150,255,0.07);">
+          <span class="callout-icon">&#x1F4DA;</span>
           <div class="callout-content">
-            <strong>This module is for BD &amp; CS teams only</strong>
-            <p>HubSpot Training is only required for Business Development and Customer Service department members.</p>
+            <strong>Reference Module</strong>
+            <p>This module is <strong>required</strong> for BD &amp; CS staff. For other departments, it is a <strong>reference resource</strong> &mdash; feel free to read through it at your own pace. You can mark it complete when done.</p>
           </div>
         </div>
       </div>
@@ -49,11 +49,11 @@
       <div id="hubspotContent">
 
         <div class="content-section">
-          <div class="callout info">
-            <span class="callout-icon">â„¹ï¸</span>
+          <div class="callout info" id="hsMainCallout">
+            <span class="callout-icon">&#x2139;&#xFE0F;</span>
             <div class="callout-content">
-              <strong>Watch all videos and read the guide before marking complete</strong>
-              <p>After watching all clips and reading the SOP guide below, click <strong>Mark as Complete</strong> at the bottom of the page. BD &amp; CS members will also be tested on HubSpot in the Final Exam.</p>
+              <strong id="hsMainCalloutTitle">Watch all videos and read the guide before marking complete</strong>
+              <p id="hsMainCalloutBody">After watching all clips and reading the SOP guide below, click <strong>Mark as Complete</strong> at the bottom of the page. BD &amp; CS members will also be tested on HubSpot in the Final Exam.</p>
             </div>
           </div>
         </div>
@@ -645,15 +645,8 @@ const HS_GATE_SECONDS = 45 * 60; // 45 minutes
   const isBDCS = udata.testGroup === 'bdcs' ? true
                : udata.testGroup === 'others' ? false
                : _deptBDCS;
-  const canView = isBDCS || role === 'admin' || role === 'mod';
 
-  if (!canView) {
-    document.getElementById('accessDenied').classList.remove('hidden');
-    document.getElementById('hubspotContent').classList.add('hidden');
-    return;
-  }
-
-  // Already completed â€” skip gate entirely
+  // Already completed — skip gate entirely
   const p = getProgress();
   if (p['moduleHS_done']) {
     document.getElementById('markCompleteBtn').style.display = 'none';
@@ -663,8 +656,15 @@ const HS_GATE_SECONDS = 45 * 60; // 45 minutes
     return;
   }
 
-  // Admin/mod bypass â€” unlock immediately
-  if (role === 'admin' || role === 'mod') {
+  // Non-BD/CS (and admin/mod): unlock immediately — reference module only
+  if (!isBDCS || role === 'admin' || role === 'mod') {
+    if (!isBDCS) {
+      document.getElementById('hsRefNote').classList.remove('hidden');
+      const t = document.getElementById('hsMainCalloutTitle');
+      const b = document.getElementById('hsMainCalloutBody');
+      if (t) t.textContent = 'Reference module — read at your own pace';
+      if (b) b.textContent = 'This module is a reference resource for your department. Read through the guide and mark complete when done. No time requirement applies.';
+    }
     _hsUnlockBtn();
     return;
   }
@@ -770,5 +770,8 @@ function markHubspotComplete() {
 </script>
 </body>
 </html>
+
+
+
 
 
