@@ -135,7 +135,7 @@
     }
     @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
 
-    .timezone-select option { background: #0f0f24; }
+    .timezone-select option { background: var(--bg-secondary); color: var(--text-primary); }
 
     /* Exam locked */
     .locked-hero {
@@ -191,6 +191,15 @@
         <div>
           <h2>Video Interview Booking</h2>
           <p>Schedule a live video interview with a WeMasterTrade trainer to finalise your onboarding as a Sales Partner.</p>
+        </div>
+      </div>
+
+      <!-- Existed Employee: No Interview Required -->
+      <div id="existedView" class="hidden">
+        <div class="locked-hero">
+          <div class="lock-icon">⚠️</div>
+          <h3>No Interview Required</h3>
+          <p>You are registered as an Existed Employee. No interview is required for your onboarding. Please return to the <a href="index.html" style="color:var(--gold)">Dashboard</a>.</p>
         </div>
       </div>
 
@@ -263,9 +272,11 @@
               <option value="UTC+8 (Singapore, Manila, KL)">UTC+8 — Singapore / Manila / Kuala Lumpur</option>
               <option value="UTC+9 (Tokyo, Seoul)">UTC+9 — Tokyo / Seoul</option>
               <option value="UTC+5:30 (Mumbai, New Delhi)">UTC+5:30 — Mumbai / New Delhi</option>
+              <option value="UTC+4 (Dubai, Baku)">UTC+4 — Dubai / Baku</option>
               <option value="UTC+3 (Riyadh, Nairobi)">UTC+3 — Riyadh / Nairobi</option>
               <option value="UTC+1 (Lagos, London Summer)">UTC+1 — Lagos / London (Summer)</option>
               <option value="UTC+0 (London, Accra)">UTC+0 — London / Accra</option>
+              <option value="UTC-3 (Buenos Aires, Sao Paulo)">UTC-3 — Buenos Aires / São Paulo</option>
               <option value="UTC-5 (New York, Toronto)">UTC-5 — New York / Toronto</option>
               <option value="UTC-6 (Chicago, Mexico City)">UTC-6 — Chicago / Mexico City</option>
               <option value="UTC-8 (Los Angeles, Vancouver)">UTC-8 — Los Angeles / Vancouver</option>
@@ -333,6 +344,13 @@ window.addEventListener('load', async function() {
 });
 
 function initPage() {
+  const users     = typeof getUsersDB === 'function' ? getUsersDB() : {};
+  const isExisted = (users[USERNAME]?.employeeType || 'new') === 'old';
+  if (isExisted) {
+    document.getElementById('existedView').classList.remove('hidden');
+    return;
+  }
+
   const examData = JSON.parse(localStorage.getItem('wmt_exam_' + USERNAME) || '{}');
   const passed   = examData.passed || false;
 

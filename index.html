@@ -281,7 +281,7 @@
       <div id="interviewNavItem">
         <a href="interview.html" class="nav-item" id="nav-interview">
           <span class="nav-icon">🎤</span> Interview
-          <span class="nav-badge">INT</span>
+          <span class="nav-badge">BOOK</span>
         </a>
       </div>
 
@@ -1013,8 +1013,8 @@ function initDashboard(user) {
 
     if (isExisted) {
       // Existed employees: no interview needed — show completion badge
-      titleEl.textContent = '✅ Training Complete';
-      descEl.textContent  = 'You are an Existed Employee — no interview required. Your training is fully complete!';
+      titleEl.textContent = '⚠️ No Interview Required';
+      descEl.textContent  = 'You are an Existed Employee. No interview is required for your onboarding.';
       subEl.textContent   = '';
       btnEl.style.display = 'none';
       document.getElementById('interviewCardInner').style.background = 'linear-gradient(135deg,rgba(0,214,143,0.08),rgba(0,214,143,0.02))';
