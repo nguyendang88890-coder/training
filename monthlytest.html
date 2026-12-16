@@ -2835,16 +2835,27 @@ function regradeAllSubmissions(group, month, updatedGT) {
     const sub = getSubmission(un, month);
     if (!sub || !sub.submittedAt || !sub.mcqResults) return;
 
-    // Re-calculate mcqScore + lietWrong from updated correct answers / points
+    // Re-calculate mcqScore + lietWrong from updated correct answers / points.
+    // Per-user MCQ: use the user's own locked question set so IDs match their answers.
+    // The updatedGT only tracks edits to the shared pool — merge updated fields into per-user set.
+    const _toArr = v => Array.isArray(v) ? v : (v ? Object.values(v) : []);
+    const perUserQs = sub.questions?.length ? _toArr(sub.questions) : null;
+    const gtQMap = {};
+    _toArr(updatedGT.questions).forEach(q => { gtQMap[q.id] = q; });
+
     let mcqScore = 0, lietWrong = 0;
-    updatedGT.questions.forEach(q => {
+    // Grade against per-user questions if available; otherwise fall back to group gentest
+    const gradeSource = perUserQs || _toArr(updatedGT.questions);
+    gradeSource.forEach(q => {
       if (q.type !== 'MCQ') return;
+      // Merge any edits the admin made (correct answer change, points change)
+      const updated = gtQMap[q.id] ? { ...q, ...gtQMap[q.id] } : q;
       const res = sub.mcqResults[q.id];
       if (!res) return;
-      const correct = !!(res.ans && q.correct && res.ans.toUpperCase() === q.correct.toUpperCase());
+      const correct = !!(res.ans && updated.correct && res.ans.toUpperCase() === updated.correct.toUpperCase());
       res.correct = correct;
-      if (correct) mcqScore += q.points;
-      else if (q.isLiet) lietWrong++;
+      if (correct) mcqScore += updated.points;
+      else if (updated.isLiet) lietWrong++;
     });
 
     sub.mcqScore  = mcqScore;
@@ -2852,12 +2863,14 @@ function regradeAllSubmissions(group, month, updatedGT) {
 
     // Refresh questionSnapshot so review page shows updated text/options/correct
     if (sub.questionSnapshot) {
-      updatedGT.questions.forEach(q => {
+      const snapSource = perUserQs || _toArr(updatedGT.questions);
+      snapSource.forEach(q => {
         if (!sub.questionSnapshot[q.id]) return;
+        const updated = gtQMap[q.id] ? { ...q, ...gtQMap[q.id] } : q;
         sub.questionSnapshot[q.id] = {
-          text: q.text, type: q.type, isLiet: !!q.isLiet, points: q.points,
-          ...(q.type === 'MCQ' ? { opts: q.opts, correct: q.correct } : {}),
-          ...(q.rubric         ? { rubric: q.rubric }                  : {})
+          text: updated.text, type: updated.type, isLiet: !!updated.isLiet, points: updated.points,
+          ...(updated.type === 'MCQ' ? { opts: updated.opts, correct: updated.correct } : {}),
+          ...(updated.rubric         ? { rubric: updated.rubric }                        : {})
         };
       });
     }

@@ -505,8 +505,10 @@ document.addEventListener('DOMContentLoaded', async function() {
           for (let i = a.length-1; i>0; i--) { const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
           return a;
         }
-        const pool    = _rnd(_qbank.mcqPool);
-        const essays  = _qbank.essayQuestions || [];
+        // Defensive: Firebase may return arrays as {0:…,1:…} objects — normalize to array
+        const _toArr  = v => Array.isArray(v) ? v : (v ? Object.values(v) : []);
+        const pool    = _rnd(_toArr(_qbank.mcqPool));
+        const essays  = _toArr(_qbank.essayQuestions);
         const liet    = _qbank.lietCount  || 0;
         const mcqQ    = _qbank.mcqCount   || pool.length;
         const lietPicked   = _rnd(pool.filter(q=>q.isLiet)).slice(0, liet);
@@ -840,6 +842,13 @@ async function doSubmit(auto) {
     } catch(e) { /* keep existing _qbank on network error */ }
   }
 
+  // BUG FIX: doSubmit() re-fetches the GROUP gentest from Firebase, overwriting _qbank.questions.
+  // Per-user MCQ sets are different from the group set — restore from submission before grading.
+  const _preSub = getSubmission(CUR_USER, _currentMonth);
+  if (_preSub?.questions?.length) {
+    _qbank = { ..._qbank, questions: _preSub.questions };
+  }
+
   if (!_qbank || !_qbank.questions) {
     alert('Lỗi: Không tìm thấy đề thi. Vui lòng tải lại trang và thử lại.');
     return;
@@ -936,8 +945,8 @@ async function doSubmit(auto) {
 // ===== RESULT SCREEN =====
 function renderResult(sub, mc = {}) {
   clearInterval(_timer);
-  // Prefer live gentest; fall back to snapshot stored in the submission at submit time
-  let qs = _qbank ? _qbank.questions : [];
+  // Prefer per-user locked questions from submission; fall back to live gentest or snapshot
+  let qs = (sub.questions?.length ? sub.questions : null) || (_qbank ? _qbank.questions : []);
   if (!qs.length && sub.questionSnapshot) {
     qs = Object.entries(sub.questionSnapshot)
       .map(([id, q]) => ({ id, ...q }))
