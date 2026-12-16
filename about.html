@@ -270,6 +270,22 @@
           💬 <em>"Trading and football share the same DNA — strategy, discipline, execution, and the will to win."</em>
           <div style="margin-top:6px;font-size:12px;color:#555">— WeMasterTrade</div>
         </div>
+
+        <div class="quiz-section" style="margin-top:32px;">
+          <div class="quiz-header">
+            <h3>📝 About WMT Quiz</h3>
+            <span class="quiz-counter" id="quizCounterTop">8 Questions</span>
+          </div>
+          <div class="quiz-progress-dots" id="quizDots"></div>
+          <div id="quizContainer"></div>
+          <div id="quizNavBottom"></div>
+          <div class="quiz-result" id="quizResult">
+            <div class="result-score" id="quizScore"></div>
+            <p id="quizResultMsg"></p>
+            <a href="module1.html" class="btn btn-primary mt-16">Module 1 →</a>
+          </div>
+        </div>
+
       </div>
 </div>
 
@@ -281,11 +297,69 @@
 <script>
 document.getElementById('sidebar').innerHTML = getSidebarHTML('about');
 updateSidebarProgress();
-// Auto-mark About WMT as read on visit (tracked for BD/CS progress)
+
+const questions = [
+  {
+    q: "What is the legal company name behind WeMasterTrade?",
+    opts: ["WeCopy Fintech Inc.", "WeMasterTrade Ltd.", "WMT Global Corp.", "MasterTrade Holdings"],
+    explain: "WeMasterTrade's legal entity is WeCopy Fintech Inc. — the brand 'WeMasterTrade' is the trading name used publicly."
+  },
+  {
+    q: "In which city is WeMasterTrade's headquarters located?",
+    opts: ["Vancouver", "Dubai", "Singapore", "Montevideo"],
+    explain: "WeMasterTrade's headquarters is in Vancouver, Canada."
+  },
+  {
+    q: "In which year was WeMasterTrade founded?",
+    opts: ["2021", "2019", "2020", "2022"],
+    explain: "WeMasterTrade was founded in 2021."
+  },
+  {
+    q: "How many global offices does WeMasterTrade currently have?",
+    opts: ["4", "2", "3", "5"],
+    explain: "WeMasterTrade currently operates 4 global offices."
+  },
+  {
+    q: "Which of the following is a WeMasterTrade office location?",
+    opts: ["Montevideo, Uruguay", "Tokyo, Japan", "Sydney, Australia", "London, UK"],
+    explain: "WeMasterTrade has an office in Montevideo, Uruguay, in addition to its other global locations."
+  },
+  {
+    q: "What is WeMasterTrade's stated vision?",
+    opts: ["To become a Top 5 Prop Firm providing Instant Funding globally", "To become the #1 forex broker", "To launch a crypto exchange by 2027", "To open 10 offices worldwide"],
+    explain: "WeMasterTrade's vision is to become a Top 5 Prop Firm providing Instant Funding globally."
+  },
+  {
+    q: "WeMasterTrade is an official Season 2026 partner of which football club?",
+    opts: ["Lamphun Warrior FC", "Vancouver FC", "Bangkok United", "Toronto FC"],
+    explain: "WeMasterTrade is an official Season 2026 partner of Lamphun Warrior FC."
+  },
+  {
+    q: "WeMasterTrade sponsors Lamphun Warrior FC in which country?",
+    opts: ["Thailand", "Vietnam", "Indonesia", "Malaysia"],
+    explain: "Lamphun Warrior FC is a Thai football club — WeMasterTrade's sponsorship is in Thailand."
+  },
+];
+
+const quiz = new ModuleQuiz(0, questions);
+// After quiz passes, also set moduleABT_done for backward compatibility
+const _origSaveProgress = saveProgress;
+quiz._origSubmit = quiz.submit.bind(quiz);
+quiz.submit = async function() {
+  await this._origSubmit();
+  const p = getProgress();
+  if (p['module0_done'] && !p['moduleABT_done']) {
+    p['moduleABT_done'] = true;
+    _origSaveProgress(p);
+  }
+};
+quiz.render();
+
+// If already completed via old auto-mark or new quiz, show done state
 (function() {
   const p = getProgress();
-  if (!p['moduleABT_done']) {
-    p['moduleABT_done'] = true;
+  if (p['moduleABT_done']) {
+    p['module0_done'] = true;
     saveProgress(p);
   }
 })();

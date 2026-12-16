@@ -598,7 +598,8 @@ window.addEventListener('load', async function() {
   for (let i = 1; i <= 7; i++) {
     if (p[`module${i}_done`]) doneCnt++;
   }
-  if (p['moduleABT_done']) doneCnt++; // About WMT is required for all users
+  const _abtDone = !!(p['moduleABT_done'] || p['module0_done']);
+  if (_abtDone) doneCnt++; // About WMT is required for all users
   const _bdcs = _isBDCS();
   if (_bdcs && p['moduleHS_done']) doneCnt++; // BD/CS must also complete HubSpot module
   const requiredModules = _bdcs ? 9 : 8; // 7 core + About WMT [+ HubSpot for BD/CS]
@@ -610,12 +611,12 @@ window.addEventListener('load', async function() {
     btn.style.cursor  = 'not-allowed';
     btn.onclick       = null;
     btn.textContent   = `🔒 Locked (${doneCnt}/${requiredModules} steps done)`;
-    if (_bdcs && !p['moduleHS_done'] && p['moduleABT_done']) {
+    if (_bdcs && !p['moduleHS_done'] && _abtDone) {
       document.getElementById('moduleWarning').innerHTML =
         '🔒 <strong>BD & CS: You must also complete the HubSpot Training module.</strong><br><span style="color:var(--text-muted);font-size:0.82rem;margin-top:4px;display:block;">Please complete all 7 core modules + About WMT + HubSpot Training before taking the Final Exam.</span>';
-    } else if (!p['moduleABT_done']) {
+    } else if (!_abtDone) {
       document.getElementById('moduleWarning').innerHTML =
-        '🔒 <strong>You must complete the About WMT module.</strong><br><span style="color:var(--text-muted);font-size:0.82rem;margin-top:4px;display:block;">Please complete all 7 core modules + About WMT before taking the Final Exam.</span>';
+        '🔒 <strong>You must complete the About WMT module.</strong><br><span style="color:var(--text-muted);font-size:0.82rem;margin-top:4px;display:block;">Please complete all 7 core modules + About WMT quiz before taking the Final Exam.</span>';
     }
     return; // stop here — don't process exam state while modules incomplete
   }
@@ -709,7 +710,7 @@ function startExam() {
   const _p = getProgress();
   let _done = 0;
   for (let i = 1; i <= 7; i++) { if (_p[`module${i}_done`]) _done++; }
-  if (_p['moduleABT_done']) _done++; // About WMT is required for all users
+  if (_p['moduleABT_done'] || _p['module0_done']) _done++; // About WMT is required for all users
   const _isBD = _isBDCS();
   if (_isBD && _p['moduleHS_done']) _done++;
   const _req = _isBD ? 9 : 8; // 7 core + About WMT [+ HubSpot for BD/CS]

@@ -944,7 +944,7 @@ function initDashboard(user) {
   const moduleCompletedCount = completedCount; // Module-only count — used for exam unlock
 
   // About WMT card — shown for all users
-  const abtDone = !!progress['moduleABT_done'];
+  const abtDone = !!(progress['moduleABT_done'] || progress['module0_done']);
   grid.innerHTML += `
     <a href="about.html" class="module-card ${abtDone ? 'completed' : ''}">
       <div class="module-card-header">
@@ -952,7 +952,7 @@ function initDashboard(user) {
         <div>
           <div class="module-title">About WMT <span style="font-size:0.6rem;font-weight:700;background:rgba(255,215,0,0.12);color:#FFD700;border:1px solid rgba(255,215,0,0.25);border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:middle;white-space:nowrap;">REQUIRED</span></div>
           <div class="module-meta">
-            <span class="status-badge ${abtDone ? 'completed' : 'pending'}">${abtDone ? '✓ Read' : '○ Not Read'}</span>
+            <span class="status-badge ${abtDone ? 'completed' : 'pending'}">${abtDone ? '✓ Completed' : '○ Quiz Required'}</span>
           </div>
         </div>
       </div>
