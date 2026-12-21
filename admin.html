@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wmt_theme")||"dark");}catch(e){}</script>
@@ -372,6 +372,7 @@
         <button class="page-tab"        id="tabProposals"   onclick="switchTab('proposals')">💡 Proposals <span class="tab-badge hidden" id="proposalsBadge">0</span></button>
         <button class="page-tab"        id="tabReschedule"  onclick="switchTab('reschedule')">🔄 Reschedule <span class="tab-badge hidden" id="rsBadge">0</span></button>
         <button class="page-tab"        id="tabEvaluations" onclick="switchTab('evaluations')">📊 Evaluations</button>
+        <button class="page-tab"        id="tabLogs"        onclick="switchTab('logs')">🛡️ Access Logs</button>
         <button class="page-tab"        id="tabSettings"    onclick="switchTab('settings')">⚙️ Settings</button>
       </div>
 
@@ -392,6 +393,7 @@
           <select id="filterRole" onchange="applyUserFilters()">
             <option value="">All Roles</option>
             <option value="trainee">Trainee</option>
+            <option value="test_manager">📝 Test Manager</option>
             <option value="mod">Moderator</option>
             <option value="admin">Admin</option>
             <option value="leader">Leaders only</option>
@@ -504,6 +506,27 @@
       <!-- ===== EVALUATIONS TAB ===== -->
       <div id="evaluationsTab" class="hidden">
         <div id="evaluationsContent"></div>
+      </div>
+
+      <!-- ===== ACCESS LOGS TAB (Admin only) ===== -->
+      <div id="logsTab" class="hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+          <div>
+            <div class="section-title" style="margin-bottom:4px;">🛡️ Login &amp; Access Audit Logs</div>
+            <div style="font-size:0.82rem;color:var(--text-muted);">Monitor IP addresses &amp; locations to detect shared accounts (especially Test Manager accounts).</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="logFilterRole" onchange="renderAccessLogsTab()" style="padding:7px 12px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);font-size:0.82rem;">
+              <option value="test_manager" selected>📝 Test Managers</option>
+              <option value="privileged">⭐ Admin / Mod / Test Mgr</option>
+              <option value="all">🌐 All Users</option>
+              <option value="trainee">👤 Trainees</option>
+            </select>
+            <input type="text" id="logSearchUser" placeholder="🔍 Search username or IP…" oninput="renderAccessLogsTab()" style="padding:7px 12px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);font-size:0.82rem;min-width:190px;">
+            <button class="btn btn-secondary" style="padding:7px 14px;font-size:0.82rem;" onclick="loadAccessLogs(true)">🔄 Refresh</button>
+          </div>
+        </div>
+        <div id="accessLogsContent"><div style="color:var(--text-muted);padding:24px 0;">⏳ Loading logs…</div></div>
       </div>
 
       <!-- ===== SETTINGS TAB ===== -->
@@ -799,8 +822,8 @@
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="firebase-config.js"></script>
-<script src="module-common.js"></script>
+<script src="firebase-config.js?v=20261218"></script>
+<script src="module-common.js?v=20261218"></script>
 <script src="lang.js?v=6"></script>
 <script>
 // Admin guard — runs AFTER syncFromFirebase so newly promoted admins
@@ -860,13 +883,13 @@ window.addEventListener('load', async function() {
 
 function applyModPermissions() {
   // Hide tabs not available to moderators
-  const hiddenTabs = ['tabUsers','tabInterviews','tabQuiz','tabProposals','tabReschedule','tabSettings'];
+  const hiddenTabs = ['tabUsers','tabInterviews','tabQuiz','tabProposals','tabReschedule','tabLogs','tabSettings'];
   hiddenTabs.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
   });
   // Hide corresponding tab content except evaluations
-  ['users','interviews','quiz','proposals','reschedule','settings'].forEach(t => {
+  ['users','interviews','quiz','proposals','reschedule','logs','settings'].forEach(t => {
     const el = document.getElementById(t + 'Tab');
     if (el) el.classList.add('hidden');
   });
@@ -889,7 +912,7 @@ function applyModPermissions() {
 function _isUpgradeEligible(udata) {
   if (!udata || !udata.createdAt) return false;
   if ((udata.employeeType || 'new') === 'old') return false;
-  if (udata.role === 'admin' || udata.role === 'mod') return false;
+  if (udata.role === 'admin' || udata.role === 'mod' || udata.role === 'test_manager') return false;
   const threshold = new Date(udata.createdAt);
   threshold.setMonth(threshold.getMonth() + 2);
   return Date.now() >= threshold.getTime();
@@ -1002,7 +1025,7 @@ function saveInterviewData(username, data) {
 // ===== TAB SWITCH =====
 async function switchTab(tab) {
   if (CUR_IS_MOD && tab !== 'evaluations') return; // moderators: evaluations only
-  ['users','interviews','quiz','proposals','reschedule','evaluations','settings'].forEach(t => {
+  ['users','interviews','quiz','proposals','reschedule','evaluations','logs','settings'].forEach(t => {
     document.getElementById(t+'Tab').classList.toggle('hidden', t !== tab);
     document.getElementById('tab'+t.charAt(0).toUpperCase()+t.slice(1)).classList.toggle('active', t === tab);
   });
@@ -1015,6 +1038,7 @@ async function switchTab(tab) {
   if (tab === 'proposals')    renderProposalsTab();
   if (tab === 'reschedule')   { await syncFromFirebase(); renderRescheduleTab(); }
   if (tab === 'evaluations')  { await syncFromFirebase(); renderEvaluationsTab(); }
+  if (tab === 'logs')         { await loadAccessLogs(true); }
   if (tab === 'settings')     renderSettingsTab();
 }
 
@@ -1475,9 +1499,13 @@ function renderUsersTableBody() {
       <td style="color:var(--text-muted);font-size:0.82rem;">${udata.position || '—'}</td>
       <td>
         <div style="display:flex;flex-direction:column;gap:4px;">
-          <span class="role-badge ${udata.role}">${udata.role==='mod'?'🛡️ Mod':udata.role==='admin'?'⭐ Admin':udata.role}</span>
+          <span class="role-badge ${udata.role}">${udata.role==='mod'?'🛡️ Mod':udata.role==='admin'?'⭐ Admin':udata.role==='test_manager'?'📝 Test Mgr':udata.role}</span>
           ${udata.isLeader ? `<span class="role-badge leader">🏆 Leader</span>` : ''}
           ${udata.role !== 'admin' ? `
+          <button class="btn-xs ${udata.role==='test_manager'?'reset':'edi'}" style="font-size:0.68rem;padding:2px 7px;margin-top:1px;${udata.role==='test_manager'?'':'border-color:rgba(167,139,250,0.45);color:#a78bfa;'}"
+            onclick="toggleTestMgrRole('${uname}')" title="${udata.role==='test_manager'?'Revoke Test Manager':'Grant Test Manager (Monthly Test setup & questions only)'}">
+            ${udata.role==='test_manager' ? '↩ Unset Test Mgr' : '📝 Set Test Mgr'}
+          </button>
           <button class="btn-xs ${udata.role==='mod'?'reset':'edi'}" style="font-size:0.68rem;padding:2px 7px;margin-top:1px;"
             onclick="toggleModRole('${uname}')" title="${udata.role==='mod'?'Revoke Moderator':'Grant Moderator'}">
             ${udata.role==='mod' ? '↩ Unset Mod' : '🛡️ Set Mod'}
@@ -1494,7 +1522,7 @@ function renderUsersTableBody() {
         </div>
       </td>
       <td style="font-size:0.8rem;color:var(--text-secondary);">${udata.leaderName || '<span style="color:var(--text-muted)">—</span>'}</td>
-      <td>${(udata.role==='admin'||udata.role==='mod') ? '<span style="color:var(--text-muted);font-size:0.8rem;">—</span>' :
+      <td>${(udata.role==='admin'||udata.role==='mod'||udata.role==='test_manager') ? '<span style="color:var(--text-muted);font-size:0.8rem;">—</span>' :
         (udata.employeeType||'new')==='old'
           ? `<span class="role-badge" style="background:rgba(0,214,143,0.12);color:var(--success);">🏅 Existed</span>`
           : `<span class="role-badge" style="background:rgba(255,61,113,0.1);color:var(--danger);">🆕 New</span>`
@@ -1579,6 +1607,194 @@ function renderAdminPanel() {
 
   populateFilterDropdowns();
   renderUsersTableBody();
+}
+
+function toggleTestMgrRole(uname) {
+  const users = getUsersDB();
+  if (!users[uname] || users[uname].role === 'admin') return;
+  const isTM = users[uname].role === 'test_manager';
+  const msg = isTM
+    ? `Revoke Test Manager role for "${uname}"?`
+    : `Grant Test Manager role to "${uname}"?\n\nThis account will ONLY be able to manage Monthly Test schedules, Question Bank, Fixed Tests, and Supplementary tests (no Admin Panel / Users / Settings access).`;
+  if (!confirm(msg)) return;
+  const newRole = isTM ? 'trainee' : 'test_manager';
+  users[uname].role = newRole;
+  _lsSet('wmt_users_db', JSON.stringify(users));
+  if (window.FDB) window.FDB.ref('users/' + uname).update({ role: newRole });
+  renderAdminPanel();
+}
+
+// ===== ACCESS LOGS (IP & LOCATION AUDIT) =====
+let _accessLogsCache = null;
+
+async function loadAccessLogs(force) {
+  const el = document.getElementById('accessLogsContent');
+  if (el && (force || !_accessLogsCache)) {
+    el.innerHTML = '<div style="color:var(--text-muted);padding:24px 0;">⏳ Fetching IP &amp; location logs from Firebase…</div>';
+  }
+  if (window.FDB) {
+    try {
+      const snap = await window.FDB.ref('login_logs').once('value');
+      _accessLogsCache = snap.exists() ? snap.val() : {};
+    } catch(e) {
+      _accessLogsCache = {};
+      console.warn('[AccessLogs] fetch error:', e.message);
+    }
+  } else {
+    _accessLogsCache = {};
+  }
+  renderAccessLogsTab();
+}
+
+function _parseDevice(ua) {
+  if (!ua) return '—';
+  const os = /Windows/i.test(ua) ? 'Windows'
+           : /Mac OS X|Macintosh/i.test(ua) ? 'macOS'
+           : /Android/i.test(ua) ? 'Android'
+           : /iPhone|iPad/i.test(ua) ? 'iOS'
+           : /Linux/i.test(ua) ? 'Linux' : 'Other';
+  const br = /Edg\//i.test(ua) ? 'Edge'
+           : /Chrome\//i.test(ua) ? 'Chrome'
+           : /Firefox\//i.test(ua) ? 'Firefox'
+           : /Safari\//i.test(ua) ? 'Safari' : 'Browser';
+  return `${br} · ${os}`;
+}
+
+async function clearUserAccessLogs(uname) {
+  if (!confirm(`Clear all IP/location access logs for "${uname}"?`)) return;
+  if (window.FDB) {
+    await window.FDB.ref('login_logs/' + uname).remove().catch(() => {});
+  }
+  if (_accessLogsCache) delete _accessLogsCache[uname];
+  renderAccessLogsTab();
+}
+
+function renderAccessLogsTab() {
+  const el = document.getElementById('accessLogsContent');
+  if (!el) return;
+  const users = getUsersDB();
+  const roleFilter = document.getElementById('logFilterRole')?.value || 'test_manager';
+  const search = (document.getElementById('logSearchUser')?.value || '').trim().toLowerCase();
+  const logsByUser = _accessLogsCache || {};
+
+  // Build per-user summary & flat events list
+  const summaries = [];
+  const allEvents = [];
+
+  // Include all users matching filter (even if 0 logs yet for test_manager)
+  const usernames = new Set([...Object.keys(logsByUser), ...Object.keys(users)]);
+  usernames.forEach(un => {
+    const ud   = users[un] || {};
+    const role = ud.role || 'trainee';
+    if (roleFilter === 'test_manager' && role !== 'test_manager') return;
+    if (roleFilter === 'privileged'   && !['admin','mod','test_manager'].includes(role)) return;
+    if (roleFilter === 'trainee'      && role !== 'trainee') return;
+
+    const rawObj = logsByUser[un];
+    const entries = rawObj ? Object.values(rawObj).filter(Boolean).sort((a,b) => (b.timestamp||'').localeCompare(a.timestamp||'')) : [];
+    if (!entries.length && roleFilter !== 'test_manager') return;
+
+    if (search) {
+      const hay = `${un} ${ud.fullName||''} ${entries.map(e => `${e.ip||''} ${e.city||''} ${e.country||''} ${e.isp||''}`).join(' ')}`.toLowerCase();
+      if (!hay.includes(search)) return;
+    }
+
+    const uniqueIPs  = [...new Set(entries.map(e => e.ip).filter(Boolean))];
+    const uniqueLocs = [...new Set(entries.map(e => [e.city, e.country].filter(Boolean).join(', ')).filter(Boolean))];
+    const uniqueISPs = [...new Set(entries.map(e => e.isp).filter(Boolean))];
+    const uniqueDevs = [...new Set(entries.map(e => _parseDevice(e.userAgent)))];
+
+    summaries.push({
+      un, ud, role, entries, uniqueIPs, uniqueLocs, uniqueISPs, uniqueDevs,
+      lastSeen: entries[0]?.timestamp || null,
+      riskLevel: uniqueLocs.length >= 2 ? 2 : uniqueIPs.length >= 2 ? 1 : 0
+    });
+
+    entries.slice(0, 50).forEach(e => allEvents.push({ un, ud, role, ...e }));
+  });
+
+  summaries.sort((a,b) => b.riskLevel - a.riskLevel || b.uniqueIPs.length - a.uniqueIPs.length || (b.lastSeen||'').localeCompare(a.lastSeen||''));
+  allEvents.sort((a,b) => (b.timestamp||'').localeCompare(a.timestamp||''));
+
+  if (!summaries.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">🛡️</div><div>No access logs found for this filter.<br><span style="font-size:0.8rem;color:var(--text-muted);">Logs are recorded automatically each time a user logs in or opens Monthly Test management.</span></div></div>`;
+    return;
+  }
+
+  const roleBadgeHTML = r => r==='admin' ? '<span class="role-badge admin">⭐ Admin</span>'
+    : r==='test_manager' ? '<span class="role-badge" style="background:rgba(167,139,250,0.16);color:#a78bfa;">📝 Test Mgr</span>'
+    : r==='mod' ? '<span class="role-badge mod">🛡️ Mod</span>'
+    : '<span class="role-badge trainee">Trainee</span>';
+
+  const cardsHTML = summaries.map(s => {
+    const alertBadge = s.riskLevel === 2
+      ? `<span style="background:rgba(255,61,113,0.16);color:var(--danger);border:1px solid rgba(255,61,113,0.35);padding:3px 10px;border-radius:12px;font-size:0.72rem;font-weight:700;">🚨 MULTI-LOCATION (${s.uniqueLocs.length} locations · ${s.uniqueIPs.length} IPs)</span>`
+      : s.riskLevel === 1
+      ? `<span style="background:rgba(255,165,0,0.15);color:#FFA500;border:1px solid rgba(255,165,0,0.35);padding:3px 10px;border-radius:12px;font-size:0.72rem;font-weight:700;">⚠️ MULTI-IP (${s.uniqueIPs.length} IPs)</span>`
+      : s.entries.length
+      ? `<span style="background:rgba(0,214,143,0.12);color:var(--success);border:1px solid rgba(0,214,143,0.3);padding:3px 10px;border-radius:12px;font-size:0.72rem;font-weight:700;">✅ Single IP</span>`
+      : `<span style="background:rgba(255,255,255,0.06);color:var(--text-muted);padding:3px 10px;border-radius:12px;font-size:0.72rem;">No logins recorded yet</span>`;
+
+    return `<div style="background:var(--bg-card);border:1px solid ${s.riskLevel===2?'rgba(255,61,113,0.45)':s.riskLevel===1?'rgba(255,165,0,0.35)':'var(--border)'};border-radius:12px;padding:16px 20px;margin-bottom:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong style="font-size:0.98rem;color:var(--text-primary);">${s.un}</strong>
+          ${s.ud.fullName ? `<span style="font-size:0.82rem;color:var(--text-muted);">(${s.ud.fullName})</span>` : ''}
+          ${roleBadgeHTML(s.role)}
+          ${alertBadge}
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:0.76rem;color:var(--text-muted);">Last seen: ${s.lastSeen ? new Date(s.lastSeen).toLocaleString('en-GB') : '—'}</span>
+          ${s.entries.length ? `<button class="btn-xs del" onclick="clearUserAccessLogs('${s.un}')">🗑 Clear</button>` : ''}
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;font-size:0.8rem;">
+        <div style="background:var(--bg-secondary);border-radius:8px;padding:9px 12px;">
+          <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;margin-bottom:3px;">Unique IPs (${s.uniqueIPs.length})</div>
+          <div style="color:var(--text-primary);font-family:monospace;line-height:1.5;">${s.uniqueIPs.length ? s.uniqueIPs.join('<br>') : '—'}</div>
+        </div>
+        <div style="background:var(--bg-secondary);border-radius:8px;padding:9px 12px;">
+          <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;margin-bottom:3px;">Locations (${s.uniqueLocs.length})</div>
+          <div style="color:var(--text-secondary);line-height:1.5;">${s.uniqueLocs.length ? s.uniqueLocs.join('<br>') : '—'}</div>
+        </div>
+        <div style="background:var(--bg-secondary);border-radius:8px;padding:9px 12px;">
+          <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;margin-bottom:3px;">ISP / Network</div>
+          <div style="color:var(--text-secondary);line-height:1.5;">${s.uniqueISPs.length ? s.uniqueISPs.join('<br>') : '—'}</div>
+        </div>
+        <div style="background:var(--bg-secondary);border-radius:8px;padding:9px 12px;">
+          <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;margin-bottom:3px;">Devices (${s.uniqueDevs.length}) · ${s.entries.length} events</div>
+          <div style="color:var(--text-secondary);line-height:1.5;">${s.uniqueDevs.length ? s.uniqueDevs.join('<br>') : '—'}</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const tableRows = allEvents.slice(0, 150).map(e => {
+    const loc = [e.city, e.region, e.country].filter(Boolean).join(', ') || '—';
+    return `<tr>
+      <td style="white-space:nowrap;font-size:0.78rem;color:var(--text-muted);">${e.timestamp ? new Date(e.timestamp).toLocaleString('en-GB') : '—'}</td>
+      <td><strong>${e.un}</strong></td>
+      <td>${roleBadgeHTML(e.role)}</td>
+      <td style="font-family:monospace;font-size:0.8rem;color:var(--gold);">${e.ip || '—'}</td>
+      <td style="font-size:0.8rem;">${loc}</td>
+      <td style="font-size:0.78rem;color:var(--text-muted);">${e.isp || '—'}</td>
+      <td style="font-size:0.78rem;color:var(--text-secondary);">${_parseDevice(e.userAgent)}</td>
+      <td style="font-size:0.76rem;color:var(--text-muted);">${e.page || 'login'}</td>
+    </tr>`;
+  }).join('');
+
+  el.innerHTML = `
+    <div style="margin-bottom:24px;">${cardsHTML}</div>
+    ${allEvents.length ? `
+    <div class="section-title" style="margin-bottom:10px;">Recent Access History (${Math.min(150, allEvents.length)} / ${allEvents.length})</div>
+    <div class="users-table-wrap" style="max-height:420px;">
+      <table>
+        <thead><tr>
+          <th>Time</th><th>User</th><th>Role</th><th>IP Address</th><th>Location</th><th>ISP</th><th>Device</th><th>Page</th>
+        </tr></thead>
+        <tbody>${tableRows}</tbody>
+      </table>
+    </div>` : ''}`;
 }
 
 function toggleModRole(uname) {

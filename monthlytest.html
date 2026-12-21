@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wmt_theme")||"dark");}catch(e){}</script>
@@ -282,8 +282,12 @@
 
     <div class="page-content animate-in">
 
-      <!-- ===== ADMIN VIEW ===== -->
+      <!-- ===== ADMIN / TEST MANAGER VIEW ===== -->
       <div id="adminView" class="hidden">
+        <div id="testMgrBanner" class="hidden" style="background:rgba(167,139,250,0.1);border:1px solid rgba(167,139,250,0.35);border-radius:10px;padding:10px 16px;margin-bottom:14px;font-size:0.82rem;color:#c4b5fd;display:flex;align-items:center;gap:8px;">
+          <span>📝</span>
+          <span><strong>Test Manager Mode</strong> — You have access to Test Setup, Question Bank, Fixed Test, and Supplementary Schedules.</span>
+        </div>
         <div class="page-tabs">
           <button class="page-tab active" id="tabSetup"      onclick="switchAdminTab('Setup')">⚙️ Test Setup</button>
           <button class="page-tab"        id="tabScores"     onclick="switchAdminTab('Scores')">📊 Scores</button>
@@ -292,13 +296,15 @@
             🔄 Reschedule <span class="tab-badge hidden" id="rsBadge">0</span>
           </button>
           <button class="page-tab" id="tabQBank" onclick="switchAdminTab('QBank')">📚 Question Bank</button>
-          <button class="page-tab" id="tabSupp" onclick="switchAdminTab('Supp')">📝 Supplementary</button>
+          <button class="page-tab" id="tabFixed" onclick="switchAdminTab('Fixed')">🎯 Fixed Test</button>
+          <button class="page-tab" id="tabSupp"  onclick="switchAdminTab('Supp')">📝 Supplementary</button>
         </div>
         <div id="adminSetupTab"></div>
         <div id="adminScoresTab"     class="hidden"></div>
         <div id="adminHistoryTab"    class="hidden"></div>
         <div id="adminRescheduleTab" class="hidden"></div>
         <div id="adminQBankTab"      class="hidden"></div>
+        <div id="adminFixedTab"      class="hidden"></div>
         <div id="adminSuppTab"       class="hidden"></div>
       </div>
 
@@ -327,8 +333,8 @@
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="firebase-config.js"></script>
-<script src="module-common.js"></script>
+<script src="firebase-config.js?v=20261218"></script>
+<script src="module-common.js?v=20261218"></script>
 <script src="lang.js?v=6"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
@@ -385,10 +391,17 @@ function saveSS(d)    { dbWrite(SUPP_KEY, JSON.stringify(d)); }
 function getSuppRS(u) { return JSON.parse(localStorage.getItem(`wmt_supp_reschedule_${u}`) || '{}'); }
 function saveSuppRS(u,d) { dbWrite(`wmt_supp_reschedule_${u}`, JSON.stringify(d)); }
 
-const CUR_USER = localStorage.getItem('wmt_user') || '';
-const ALL_USERS= getUsersDB();
-const IS_ADMIN = ALL_USERS[CUR_USER] && ALL_USERS[CUR_USER].role === 'admin';
-const IS_MOD   = ALL_USERS[CUR_USER] && ALL_USERS[CUR_USER].role === 'mod';
+const CUR_USER    = localStorage.getItem('wmt_user') || '';
+let ALL_USERS     = getUsersDB();
+let IS_ADMIN      = !!(ALL_USERS[CUR_USER] && ALL_USERS[CUR_USER].role === 'admin');
+let IS_MOD        = !!(ALL_USERS[CUR_USER] && ALL_USERS[CUR_USER].role === 'mod');
+let IS_TEST_MGR   = !!(ALL_USERS[CUR_USER] && ALL_USERS[CUR_USER].role === 'test_manager');
+function _refreshRoleFlags() {
+  ALL_USERS   = getUsersDB();
+  IS_ADMIN    = !!(ALL_USERS[CUR_USER] && ALL_USERS[CUR_USER].role === 'admin');
+  IS_MOD      = !!(ALL_USERS[CUR_USER] && ALL_USERS[CUR_USER].role === 'mod');
+  IS_TEST_MGR = !!(ALL_USERS[CUR_USER] && ALL_USERS[CUR_USER].role === 'test_manager');
+}
 
 // isBDCS accepts a user object OR a department string.
 // User object: checks testGroup override first, then falls back to department.
@@ -441,13 +454,49 @@ function curMonth() {
 }
 
 // ===== QUESTION BANK =====
-function getQBank(group)         { return JSON.parse(localStorage.getItem('wmt_qbank_'+group)||'null'); }
-function saveQBank(group, data)  { dbWrite('wmt_qbank_'+group, JSON.stringify(data)); }
-function getGenTest(group, month){ return JSON.parse(localStorage.getItem(`wmt_gentest_${group}_${month}`)||'null'); }
-function saveGenTest(g, m, d)    { dbWrite(`wmt_gentest_${g}_${m}`, JSON.stringify(d)); }
-function delGenTest(g, m)        { dbRemove(`wmt_gentest_${g}_${m}`); }
+function getQBank(group)             { return JSON.parse(localStorage.getItem('wmt_qbank_'+group)||'null'); }
+function saveQBank(group, data)      { return dbWrite('wmt_qbank_'+group, JSON.stringify(data)); }
+function getGenTest(group, month)    { return JSON.parse(localStorage.getItem(`wmt_gentest_${group}_${month}`)||'null'); }
+function saveGenTest(g, m, d)        { dbWrite(`wmt_gentest_${g}_${m}`, JSON.stringify(d)); }
+function delGenTest(g, m)            { dbRemove(`wmt_gentest_${g}_${m}`); }
+function getGenTestKeys(g, m)        { return JSON.parse(localStorage.getItem(`wmt_gentest_keys_${g}_${m}`)||'null'); }
+function saveGenTestKeys(g, m, d)    { dbWrite(`wmt_gentest_keys_${g}_${m}`, JSON.stringify(d)); }
+function delGenTestKeys(g, m)        { dbRemove(`wmt_gentest_keys_${g}_${m}`); }
+
+// Strip sensitive grading fields before storing public gentest (trainees must never receive answers)
+function _stripSensitiveQ(q) {
+  if (!q) return q;
+  const { correct: _c, keywords: _kw, keywordsRequired: _kwr, ...pub } = q;
+  return pub;
+}
+
+// Admin-only: merge gentest with its separate answer keys (fallback to qbank for legacy months)
+function getGenTestWithKeys(group, month) {
+  const gt = getGenTest(group, month);
+  if (!gt) return null;
+  const keys = getGenTestKeys(group, month) || {};
+  const qb   = getQBank(group);
+  const qbMap = {};
+  (qb?.questions || []).forEach(q => { qbMap[q.id] = q; });
+  const mergeQ = q => {
+    const k = keys[q.id] || qbMap[q.id] || {};
+    return {
+      ...q,
+      ...(q.type === 'MCQ'   && (k.correct  !== undefined || q.correct  !== undefined) ? { correct: k.correct ?? q.correct } : {}),
+      ...(q.type === 'Essay' && (k.keywords !== undefined || q.keywords !== undefined) ? { keywords: k.keywords ?? q.keywords, keywordsRequired: k.keywordsRequired ?? q.keywordsRequired } : {}),
+    };
+  };
+  return {
+    ...gt,
+    questions:      (gt.questions      || []).map(mergeQ),
+    mcqPool:        (gt.mcqPool        || []).map(mergeQ),
+    essayQuestions: (gt.essayQuestions || []).map(mergeQ),
+  };
+}
 
 // Question counts per test type
+// BD & CS: 55 random MCQ (up to 10 Liet) + 5 Essay = 60 questions per user
+// Others : 25 random MCQ per user
 const TEST_QUOTA = { bdcs: { mcq: 55, essay: 5, liet: 10 }, others: { mcq: 25 } };
 
 function shuffle(arr) {
@@ -459,63 +508,102 @@ function shuffle(arr) {
   return a;
 }
 
+function _buildKeysMap(questions) {
+  const map = {};
+  (questions || []).forEach(q => {
+    map[q.id] = {
+      type:   q.type,
+      points: q.points || 0,
+      isLiet: !!q.isLiet,
+      ...(q.type === 'MCQ'   ? { correct: q.correct || '' } : {}),
+      ...(q.type === 'Essay' && q.keywords?.length ? { keywords: q.keywords, keywordsRequired: q.keywordsRequired || 1 } : {}),
+    };
+  });
+  return map;
+}
+
 function generateTest(month) {
   const results = { bdcs: null, others: null };
 
-  // BD/CS
+  // BD/CS: 55 random MCQ (pinned MCQs always included first, up to 10 Liet, rest random) + 5 Essay = 60 questions
   const qbBDCS = getQBank('bdcs');
   if (qbBDCS?.questions?.length) {
-    const allMCQ     = qbBDCS.questions.filter(q=>q.type==='MCQ');
-    const lietPool   = shuffle(allMCQ.filter(q=>q.isLiet));
-    const normalPool = shuffle(allMCQ.filter(q=>!q.isLiet));
-    const essayPool  = shuffle(qbBDCS.questions.filter(q=>q.type==='Essay'));
+    const allMCQ      = qbBDCS.questions.filter(q=>q.type==='MCQ');
+    const essayPool   = shuffle(qbBDCS.questions.filter(q=>q.type==='Essay'));
+    const targetMCQ   = Math.min(TEST_QUOTA.bdcs.mcq, allMCQ.length);
 
-    const pickedLiet   = lietPool.slice(0, TEST_QUOTA.bdcs.liet);
-    const normalNeeded = TEST_QUOTA.bdcs.mcq - pickedLiet.length;
-    const pickedNormal = normalPool.slice(0, normalNeeded);
-    const pickedMCQ    = [...pickedLiet, ...pickedNormal];
-    const pickedEssay  = essayPool.slice(0, TEST_QUOTA.bdcs.essay);
+    // 1. Pinned MCQs are mandatory for every test
+    const pinnedMCQ   = allMCQ.filter(q => q.pinned).slice(0, targetMCQ);
+    const unpinnedMCQ = allMCQ.filter(q => !q.pinned);
+    const lietPool    = shuffle(unpinnedMCQ.filter(q => q.isLiet));
+    const normalPool  = shuffle(unpinnedMCQ.filter(q => !q.isLiet));
+
+    const pinnedLietCnt = pinnedMCQ.filter(q => q.isLiet).length;
+    const needLiet      = Math.max(0, Math.min(TEST_QUOTA.bdcs.liet, targetMCQ) - pinnedLietCnt);
+    const remainSlots   = Math.max(0, targetMCQ - pinnedMCQ.length);
+    const pickedLiet    = lietPool.slice(0, Math.min(needLiet, remainSlots));
+    const normalNeeded  = Math.max(0, remainSlots - pickedLiet.length);
+    const pickedNormal  = normalPool.slice(0, normalNeeded);
+    // Top up from unused Liet questions if normalPool had fewer than normalNeeded
+    const stillNeeded   = Math.max(0, remainSlots - pickedLiet.length - pickedNormal.length);
+    const extraLiet     = stillNeeded > 0 ? lietPool.slice(pickedLiet.length, pickedLiet.length + stillNeeded) : [];
+    const pickedMCQ     = [...pinnedMCQ, ...pickedLiet, ...pickedNormal, ...extraLiet];
+    const pickedEssay   = essayPool.slice(0, TEST_QUOTA.bdcs.essay);
+    const totalLietPicked = pickedMCQ.filter(q => q.isLiet).length;
 
     if (!pickedMCQ.length && !pickedEssay.length) {
       results.bdcs = { error: 'No questions found in the BD/CS bank.' };
     } else {
-      if (pickedLiet.length < TEST_QUOTA.bdcs.liet) {
-        console.warn(`BD/CS bank only has ${pickedLiet.length} Liet questions (required: ${TEST_QUOTA.bdcs.liet})`);
+      if (totalLietPicked < TEST_QUOTA.bdcs.liet) {
+        console.warn(`BD/CS bank only has ${totalLietPicked} Liet questions (required: ${TEST_QUOTA.bdcs.liet})`);
       }
       const questions = shuffle([...pickedMCQ, ...pickedEssay]);
-      const totalPts  = questions.reduce((s,q)=>s+q.points, 0);
+      const totalPts  = questions.reduce((s,q)=>s+(q.points||0), 0);
+      // Save answer keys separately (admin + server-side grader only)
+      saveGenTestKeys('bdcs', month, _buildKeysMap([...allMCQ, ...pickedEssay]));
+      // Save public gentest WITHOUT correct answers or admin keywords
       saveGenTest('bdcs', month, {
         month, generatedAt: new Date().toISOString(),
-        questions, totalPoints: totalPts,
+        questions: questions.map(_stripSensitiveQ),
+        totalPoints: totalPts,
         mcqCount: pickedMCQ.length, essayCount: pickedEssay.length,
-        lietCount: pickedLiet.length,
-        // Per-user MCQ randomization: full bank pool re-shuffled per user; essays fixed for all
-        mcqPool: qbBDCS.questions.filter(q=>q.type==='MCQ'),
-        essayQuestions: pickedEssay,
+        lietCount: totalLietPicked,
+        pinnedCount: pinnedMCQ.length,
+        // Per-user MCQ randomization: full bank MCQ pool (stripped of answers); 5 essays fixed for the month
+        mcqPool: allMCQ.map(_stripSensitiveQ),
+        essayQuestions: pickedEssay.map(_stripSensitiveQ),
       });
-      results.bdcs = { mcq: pickedMCQ.length, essay: pickedEssay.length, liet: pickedLiet.length };
+      results.bdcs = { mcq: pickedMCQ.length, essay: pickedEssay.length, liet: totalLietPicked, pinned: pinnedMCQ.length };
     }
   }
 
-  // Others
+  // Others: 25 random MCQ (pinned MCQs always included first, rest random from unpinned pool)
   const qbOthers = getQBank('others');
   if (qbOthers?.questions?.length) {
-    const mcqPool = shuffle(qbOthers.questions.filter(q=>q.type==='MCQ'));
-    const picked  = mcqPool.slice(0, TEST_QUOTA.others.mcq);
+    const allMCQ      = qbOthers.questions.filter(q=>q.type==='MCQ');
+    const targetMCQ   = Math.min(TEST_QUOTA.others.mcq, allMCQ.length);
+    const pinnedMCQ   = allMCQ.filter(q => q.pinned).slice(0, targetMCQ);
+    const unpinnedMCQ = shuffle(allMCQ.filter(q => !q.pinned));
+    const picked      = [...pinnedMCQ, ...unpinnedMCQ.slice(0, Math.max(0, targetMCQ - pinnedMCQ.length))];
     if (!picked.length) {
       results.others = { error: 'No questions found in the Others bank.' };
     } else {
       const questions = shuffle(picked);
-      const totalPts  = questions.reduce((s,q)=>s+q.points, 0);
+      const totalPts  = questions.reduce((s,q)=>s+(q.points||0), 0);
+      // Save answer keys separately (admin + server-side grader only)
+      saveGenTestKeys('others', month, _buildKeysMap(allMCQ));
+      // Save public gentest WITHOUT correct answers
       saveGenTest('others', month, {
         month, generatedAt: new Date().toISOString(),
-        questions, totalPoints: totalPts,
+        questions: questions.map(_stripSensitiveQ),
+        totalPoints: totalPts,
         mcqCount: picked.length, essayCount: 0,
-        // Per-user MCQ randomization: full bank MCQ pool for per-user shuffle
-        mcqPool: qbOthers.questions.filter(q=>q.type==='MCQ'),
+        pinnedCount: pinnedMCQ.length,
+        // Per-user MCQ randomization: full bank MCQ pool (stripped of answers)
+        mcqPool: allMCQ.map(_stripSensitiveQ),
         essayQuestions: [],
       });
-      results.others = { mcq: picked.length };
+      results.others = { mcq: picked.length, pinned: pinnedMCQ.length };
     }
   }
 
@@ -570,32 +658,109 @@ function renderQBankTab() {
     ${renderQBankSection('others','🏛️','Other Departments','qbank-card-others', false)}`;
 }
 
+let _qbFilters = { bdcs: { search: '', mode: 'all' }, others: { search: '', mode: 'all' } };
+
+function setQBankFilter(group, field, val) {
+  _qbFilters[group][field] = val;
+  renderQBankTab();
+}
+
+function togglePinQ(group, qid) {
+  const qb = getQBank(group);
+  if (!qb || !qb.questions) return;
+  const q = qb.questions.find(x => String(x.id) === String(qid));
+  if (!q || q.type !== 'MCQ') return;
+  const maxPin = group === 'bdcs' ? TEST_QUOTA.bdcs.mcq : TEST_QUOTA.others.mcq;
+  const curPinned = qb.questions.filter(x => x.type === 'MCQ' && x.pinned).length;
+  if (!q.pinned && curPinned >= maxPin) {
+    alert(`⚠️ Maximum ${maxPin} pinned MCQ questions allowed for ${group === 'bdcs' ? 'BD & CS' : 'Other Departments'}. Unpin another question first.`);
+    return;
+  }
+  q.pinned = !q.pinned;
+  qb.updatedAt = new Date().toISOString();
+  saveQBank(group, qb);
+
+  // Also sync pinned flag into current/upcoming gentest mcqPool so it takes effect immediately
+  const allCfgs = getMC();
+  Object.keys(allCfgs).forEach(m => {
+    const st = getStatus(allCfgs[m]);
+    if (st === 'expired' && m < curMonth()) return;
+    const gt = getGenTest(group, m);
+    if (!gt || !Array.isArray(gt.mcqPool)) return;
+    const mp = gt.mcqPool.find(x => String(x.id) === String(qid));
+    if (mp) {
+      mp.pinned = q.pinned;
+      gt.pinnedCount = gt.mcqPool.filter(x => x.pinned).length;
+      saveGenTest(group, m, gt);
+    }
+  });
+  renderQBankTab();
+}
+
 function renderQBankSection(group, icon, label, cls, allowEssay) {
   const qb = getQBank(group);
+  const maxPin = group === 'bdcs' ? TEST_QUOTA.bdcs.mcq : TEST_QUOTA.others.mcq;
+  const flt = _qbFilters[group] || { search: '', mode: 'all' };
+
   const statsHTML = qb ? (() => {
-    const mcq   = qb.questions.filter(q=>q.type==='MCQ').length;
-    const essay = qb.questions.filter(q=>q.type==='Essay').length;
-    const liet  = qb.questions.filter(q=>q.isLiet).length;
+    const mcq    = qb.questions.filter(q=>q.type==='MCQ').length;
+    const essay  = qb.questions.filter(q=>q.type==='Essay').length;
+    const liet   = qb.questions.filter(q=>q.isLiet).length;
+    const pinned = qb.questions.filter(q=>q.type==='MCQ' && q.pinned).length;
+    const filtered = qb.questions.filter(q => {
+      if (flt.mode === 'pinned' && !q.pinned) return false;
+      if (flt.mode === 'liet'   && !q.isLiet) return false;
+      if (flt.mode === 'essay'  && q.type !== 'Essay') return false;
+      if (flt.search && !(q.text || '').toLowerCase().includes(flt.search.toLowerCase())) return false;
+      return true;
+    });
     return `<div class="qbank-stats">
       <div class="qbank-stat">Total Questions: <strong>${qb.questions.length}</strong></div>
       <div class="qbank-stat">MCQ: <strong>${mcq}</strong></div>
       ${allowEssay?`<div class="qbank-stat">Essay: <strong>${essay}</strong></div>`:''}
       <div class="qbank-stat">Liet Points: <strong>${liet}</strong></div>
+      <div class="qbank-stat" style="border:1px solid rgba(255,165,0,0.35);background:rgba(255,165,0,0.08);color:#FFA500;">📌 Pinned (Mandatory): <strong>${pinned} / ${maxPin}</strong></div>
       <div class="qbank-stat">Total Points: <strong>${qb.totalPoints}</strong></div>
       <div class="qbank-stat" style="color:var(--text-muted);">Updated: ${new Date(qb.updatedAt).toLocaleString('en-GB')}</div>
     </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+      <input type="text" placeholder="🔍 Search question…" value="${(flt.search||'').replace(/"/g,'&quot;')}"
+        oninput="setQBankFilter('${group}','search',this.value)"
+        style="flex:1;min-width:180px;padding:6px 10px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:7px;color:var(--text-primary);font-size:0.8rem;">
+      <select onchange="setQBankFilter('${group}','mode',this.value)"
+        style="padding:6px 10px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:7px;color:var(--text-primary);font-size:0.8rem;">
+        <option value="all"    ${flt.mode==='all'?'selected':''}>All (${qb.questions.length})</option>
+        <option value="pinned" ${flt.mode==='pinned'?'selected':''}>📌 Pinned only (${pinned})</option>
+        <option value="liet"   ${flt.mode==='liet'?'selected':''}>⚠ Liet only (${liet})</option>
+        ${allowEssay ? `<option value="essay" ${flt.mode==='essay'?'selected':''}>📝 Essay only (${essay})</option>` : ''}
+      </select>
+      <span style="font-size:0.75rem;color:var(--text-muted);">Showing ${filtered.length}</span>
+    </div>
     <div class="qbank-preview">
-      ${qb.questions.map((q,i)=>`
-        <div class="qbank-q-row">
-          <span class="qbank-q-num">${i+1}.</span>
+      ${filtered.map(q => {
+        const origIdx = qb.questions.indexOf(q);
+        const pinBtn = q.type === 'MCQ'
+          ? `<button class="btn-xs" onclick="togglePinQ('${group}',${q.id})"
+              title="${q.pinned ? 'Unpin — return to random pool' : 'Pin — mandatory in EVERY user test'}"
+              style="margin-left:4px;flex-shrink:0;padding:2px 8px;font-size:0.7rem;border-radius:5px;cursor:pointer;${q.pinned
+                ? 'background:rgba(255,165,0,0.2);border:1px solid rgba(255,165,0,0.6);color:#FFA500;font-weight:700;'
+                : 'background:transparent;border:1px solid var(--border);color:var(--text-muted);'}">
+              ${q.pinned ? '📌 Pinned' : '📌 Pin'}
+            </button>`
+          : '';
+        return `<div class="qbank-q-row" style="${q.pinned ? 'background:rgba(255,165,0,0.05);border-left:3px solid #FFA500;padding-left:8px;' : ''}">
+          <span class="qbank-q-num">${origIdx+1}.</span>
           <span class="qbank-q-text">${q.text.length>80?q.text.slice(0,80)+'…':q.text}</span>
           <span class="qbank-tag ${q.type==='Essay'?'essay':'mcq'}">${q.type==='Essay'?'Essay':'MCQ'}</span>
           ${q.isLiet?'<span class="qbank-tag liet">Liet</span>':''}
           <span class="qbank-tag pts">${q.points}pts</span>
-        </div>`).join('')}
+          ${pinBtn}
+        </div>`;
+      }).join('') || '<div style="padding:14px;color:var(--text-muted);font-size:0.82rem;text-align:center;">No matching questions.</div>'}
     </div>
-    <div style="margin-top:12px;display:flex;gap:10px;">
+    <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
       <button class="btn-xs del" onclick="clearQBank('${group}')">✕ Delete Bank</button>
+      <span style="font-size:0.74rem;color:var(--text-muted);">💡 Pinned MCQs are guaranteed to appear in <strong>every</strong> user's randomized test.</span>
     </div>`;
   })() : `<div style="color:var(--text-muted);font-size:0.84rem;padding:8px 0;">No question bank. Upload a file to get started.</div>`;
 
@@ -604,7 +769,7 @@ function renderQBankSection(group, icon, label, cls, allowEssay) {
       <h4>${icon} ${label}</h4>
     </div>
     <div class="qbank-card-body">
-      <label class="upload-zone" onclick="document.getElementById('qbFile_${group}').click()">
+      <label class="upload-zone" for="qbFile_${group}">
         <input type="file" id="qbFile_${group}" accept=".xlsx,.xls,.csv" style="display:none"
           onchange="parseQBankFile(this.files[0],'${group}',${allowEssay})">
         <div style="font-size:1.8rem;margin-bottom:6px;">📂</div>
@@ -626,13 +791,13 @@ function parseQBankFile(file, group, allowEssay) {
   if (!file) return;
   if (typeof XLSX === 'undefined') { alert('SheetJS not loaded, please try again.'); return; }
   const reader = new FileReader();
-  reader.onload = function(e) {
+  reader.onload = async function(e) {
     try {
       const wb  = XLSX.read(e.target.result, {type:'binary'});
       const ws  = wb.Sheets[wb.SheetNames[0]];
       const raw = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
       if (raw.length < 2) { alert('File contains no data.'); return; }
-      const hdr = raw[0].map(h=>String(h).toLowerCase().replace(/[_s]/g,''));
+      const hdr = raw[0].map(h=>String(h).toLowerCase().replace(/[_\s]/g,''));
       // Exact match first, then substring fallback so "điểm(0-4)" still matches "điểm"
       const col = (...names) => {
         for (const n of names) { const i=hdr.indexOf(n); if(i>=0) return i; }
@@ -679,10 +844,19 @@ function parseQBankFile(file, group, allowEssay) {
       if (totalPoints === 0 && ptsCol >= 0) {
         alert('⚠️ Warning: All questions have 0 points. Check that the Points column contains numeric values.');
       }
-      saveQBank(group, { updatedAt:new Date().toISOString(), totalPoints, questions });
+      const savedOK = await saveQBank(group, { updatedAt:new Date().toISOString(), totalPoints, questions });
+      if (!savedOK) {
+        alert('⚠️ Saved locally, but failed to sync to Firebase.\nPlease check your internet connection and re-upload.');
+        renderQBankTab();
+        return;
+      }
 
-      // Auto-regenerate tests for all configured months
-      const months = Object.keys(getMC());
+      // Auto-regenerate tests only for upcoming/draft months (do not overwrite expired/active tests)
+      const allCfgs = getMC();
+      const months = Object.keys(allCfgs).filter(m => {
+        const st = getStatus(allCfgs[m]);
+        return st === 'upcoming' || st === 'none' || m >= curMonth();
+      });
       let regenCount = 0;
       months.forEach(m => {
         const r = generateTest(m);
@@ -690,8 +864,8 @@ function parseQBankFile(file, group, allowEssay) {
             (group==='others' && r.others && !r.others.error)) regenCount++;
       });
       const regenMsg = regenCount > 0
-        ? `✅ Test regenerated for ${regenCount} month(s): ${months.join(', ')}`
-        : '⚠️ No test months configured yet.';
+        ? `\n✅ Test regenerated for ${regenCount} month(s): ${months.join(', ')}`
+        : '\n⚠️ No upcoming test months configured yet.';
       alert(`Upload successful: ${questions.length} questions, ${totalPoints} points.${regenMsg}`);
       renderQBankTab();
     } catch(err) { alert('File read error: '+err.message); }
@@ -1462,8 +1636,8 @@ function disableNotifications() {
 function initNotifications() {
   const u = CUR_USER;
   if (!u) return;
-  // Show bell for trainee + mod (not admin, who sees full schedule already)
-  if (!IS_ADMIN) document.getElementById('notifBellWrap').style.display = '';
+  // Show bell for trainee + mod (not admin or test_manager)
+  if (!IS_ADMIN && !IS_TEST_MGR) document.getElementById('notifBellWrap').style.display = '';
   // Detect & persist timezone
   const detectedTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const prefs = getNotifPrefs(u);
@@ -1488,11 +1662,30 @@ function initNotifications() {
   }, true);
 }
 
+function _applyTestMgrPermissions() {
+  const banner = document.getElementById('testMgrBanner');
+  if (IS_TEST_MGR && !IS_ADMIN) {
+    if (banner) banner.classList.remove('hidden');
+    ['tabScores','tabHistory','tabReschedule'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+  } else {
+    if (banner) banner.classList.add('hidden');
+    ['tabScores','tabHistory','tabReschedule'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = '';
+    });
+  }
+}
+
 function _renderMonthlyContent() {
-  if (IS_ADMIN) {
+  _refreshRoleFlags();
+  if (IS_ADMIN || IS_TEST_MGR) {
     document.getElementById('adminView').classList.remove('hidden');
+    _applyTestMgrPermissions();
     renderSetupTab();
-    updateRsBadge();
+    if (IS_ADMIN) updateRsBadge();
   } else if (IS_MOD) {
     document.getElementById('modView').classList.remove('hidden');
     renderModScoresTab();
@@ -1519,13 +1712,20 @@ window.addEventListener('load', async function() {
   document.getElementById('traineeView').classList.add('hidden');
   _renderMonthlyContent();
   initNotifications();
+  if (IS_TEST_MGR && typeof logUserAccess === 'function') {
+    const _sKey = 'wmt_logged_mt_' + CUR_USER;
+    if (!sessionStorage.getItem(_sKey)) {
+      sessionStorage.setItem(_sKey, '1');
+      logUserAccess(CUR_USER, 'test_manager', 'monthlytest');
+    }
+  }
 
   // Real-time Firebase listeners — keep supp data live without full page reload
   if (window.FDB && CUR_USER) {
     // supp_schedules: propagate eligible-user list and date changes to all open pages
     FDB.ref('supp_schedules').on('value', snap => {
       _lsSet('wmt_supp_schedules', JSON.stringify(snap.val() || {}));
-      if (!IS_ADMIN && !IS_MOD) renderSuppCard();
+      if (!IS_ADMIN && !IS_MOD && !IS_TEST_MGR) renderSuppCard();
     });
 
     if (IS_ADMIN) {
@@ -1563,7 +1763,7 @@ window.addEventListener('load', async function() {
           renderScoresTables();
         }
       });
-    } else if (!IS_MOD) {
+    } else if (!IS_MOD && !IS_TEST_MGR) {
       // Trainee: watch own supp reschedule so admin approval shows immediately
       FDB.ref(`supp_reschedule/${CUR_USER}`).on('value', snap => {
         try { _lsSet(`wmt_supp_reschedule_${CUR_USER}`, JSON.stringify(snap.val() || {})); } catch(e) {}
@@ -1575,15 +1775,322 @@ window.addEventListener('load', async function() {
 
 // ===== ADMIN TABS =====
 function switchAdminTab(name) {
-  ['Setup','QBank','Scores','History','Reschedule','Supp'].forEach(t => {
-    document.getElementById('admin'+t+'Tab').classList.toggle('hidden', t!==name);
-    document.getElementById('tab'+t).classList.toggle('active', t===name);
+  if (IS_TEST_MGR && !IS_ADMIN && ['Scores','History','Reschedule'].includes(name)) return;
+  ['Setup','QBank','Fixed','Scores','History','Reschedule','Supp'].forEach(t => {
+    document.getElementById('admin'+t+'Tab')?.classList.toggle('hidden', t!==name);
+    document.getElementById('tab'+t)?.classList.toggle('active', t===name);
   });
   if (name==='Scores')     renderScoresTab();
   if (name==='History')    renderHistoryTab();
   if (name==='Reschedule') renderRescheduleTab();
   if (name==='QBank')      renderQBankTab();
+  if (name==='Fixed')      renderFixedTab();
   if (name==='Supp')       renderSuppTab();
+}
+
+// ===== FIXED TEST PER USER TAB =====
+let _fixedState = { month: '', group: 'bdcs', user: '', selectedIds: new Set(), search: '', filter: 'all', cache: {} };
+
+function _getFixedTestsLocal(month) {
+  return JSON.parse(localStorage.getItem(`wmt_fixed_tests_${month}`) || '{}');
+}
+function _saveFixedTestEntry(month, username, entry) {
+  const all = _getFixedTestsLocal(month);
+  all[username] = entry;
+  _lsSet(`wmt_fixed_tests_${month}`, JSON.stringify(all));
+  if (window.FDB) {
+    window.FDB.ref(`fixed_tests/${month}/${username}`).set(entry)
+      .catch(e => console.warn('[Firebase] saveFixedTest failed:', e.message));
+  }
+}
+function _delFixedTestEntry(month, username) {
+  const all = _getFixedTestsLocal(month);
+  delete all[username];
+  _lsSet(`wmt_fixed_tests_${month}`, JSON.stringify(all));
+  if (window.FDB) {
+    window.FDB.ref(`fixed_tests/${month}/${username}`).remove()
+      .catch(e => console.warn('[Firebase] delFixedTest failed:', e.message));
+  }
+}
+
+async function renderFixedTab() {
+  const el = document.getElementById('adminFixedTab');
+  if (!el) return;
+  const cfgs   = getMC();
+  const months = Object.keys(cfgs).sort().reverse();
+  if (!months.length) {
+    el.innerHTML = `<div class="empty-state">No monthly test configured yet. Create a test in <strong>Test Setup</strong> first.</div>`;
+    return;
+  }
+  if (!_fixedState.month || !cfgs[_fixedState.month]) _fixedState.month = months[0];
+
+  // Fetch latest fixed_tests for selected month from Firebase
+  if (window.FDB) {
+    try {
+      const snap = await window.FDB.ref(`fixed_tests/${_fixedState.month}`).once('value');
+      _lsSet(`wmt_fixed_tests_${_fixedState.month}`, JSON.stringify(snap.exists() ? snap.val() : {}));
+    } catch(e) {}
+  }
+
+  const users = getUsersDB();
+  const groupUsers = Object.entries(users)
+    .filter(([, ud]) => !['admin','mod','test_manager'].includes(ud.role) && isBDCS(ud) === (_fixedState.group === 'bdcs'))
+    .sort((a,b) => a[0].localeCompare(b[0]));
+
+  if (_fixedState.user && !groupUsers.some(([u]) => u === _fixedState.user)) {
+    _fixedState.user = '';
+    _fixedState.selectedIds = new Set();
+  }
+
+  const fixedMap = _getFixedTestsLocal(_fixedState.month);
+  const qb = getQBank(_fixedState.group);
+  const isBDCSG = _fixedState.group === 'bdcs';
+  const targetMCQ = isBDCSG ? TEST_QUOTA.bdcs.mcq : TEST_QUOTA.others.mcq;
+  const targetEssay = isBDCSG ? TEST_QUOTA.bdcs.essay : 0;
+
+  const qs = qb?.questions || [];
+  const selectedQs = qs.filter(q => _fixedState.selectedIds.has(String(q.id)));
+  const selMCQ   = selectedQs.filter(q => q.type === 'MCQ').length;
+  const selEssay = selectedQs.filter(q => q.type === 'Essay').length;
+  const selLiet  = selectedQs.filter(q => q.isLiet).length;
+  const selPts   = selectedQs.reduce((s,q) => s + (q.points || 0), 0);
+
+  const filteredQs = qs.filter(q => {
+    if (_fixedState.filter === 'mcq'      && q.type !== 'MCQ') return false;
+    if (_fixedState.filter === 'essay'    && q.type !== 'Essay') return false;
+    if (_fixedState.filter === 'pinned'   && !q.pinned) return false;
+    if (_fixedState.filter === 'liet'     && !q.isLiet) return false;
+    if (_fixedState.filter === 'selected' && !_fixedState.selectedIds.has(String(q.id))) return false;
+    if (_fixedState.search && !(q.text || '').toLowerCase().includes(_fixedState.search.toLowerCase())) return false;
+    return true;
+  });
+
+  const otherFixedUsers = Object.entries(fixedMap).filter(([u, d]) => d && d.group === _fixedState.group && u !== _fixedState.user);
+
+  const assignedRows = Object.entries(fixedMap).sort((a,b) => a[0].localeCompare(b[0])).map(([un, d]) => {
+    const ud = users[un] || {};
+    const grpBadge = d.group === 'bdcs'
+      ? '<span style="color:#6496ff;font-weight:700;font-size:0.74rem;">🏢 BD &amp; CS</span>'
+      : '<span style="color:var(--gold);font-weight:700;font-size:0.74rem;">🏛️ Others</span>';
+    return `<tr>
+      <td><strong>${un}</strong>${ud.fullName ? `<div style="font-size:0.74rem;color:var(--text-muted);">${ud.fullName}</div>` : ''}</td>
+      <td>${grpBadge}</td>
+      <td><strong>${d.mcqCount || 0}</strong> MCQ${d.essayCount ? ` + <strong>${d.essayCount}</strong> Essay` : ''} (${d.totalPoints || 0} pts)</td>
+      <td style="font-size:0.76rem;color:var(--text-muted);">${d.updatedBy || '—'} · ${d.updatedAt ? new Date(d.updatedAt).toLocaleString('en-GB') : '—'}</td>
+      <td>
+        <button class="btn-xs edi" onclick="loadFixedUser('${un}','${d.group}')">✎ Edit</button>
+        <button class="btn-xs del" onclick="removeFixedUser('${un}')">✕ Remove</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  el.innerHTML = `
+    <div class="config-card">
+      <h4>🎯 Assign Fixed Test to Specific User</h4>
+      <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:14px;">
+        Create a custom fixed question set for a specific trainee. When they open the test, they will receive <strong>this exact set</strong> instead of a random draw.
+      </p>
+      <div class="form-row" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));">
+        <div class="form-group">
+          <label>Month</label>
+          <select onchange="onFixedMonthChange(this.value)" style="width:100%;padding:8px 12px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);">
+            ${months.map(m => `<option value="${m}" ${m===_fixedState.month?'selected':''}>${fmtMonth(m)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Group</label>
+          <select onchange="onFixedGroupChange(this.value)" style="width:100%;padding:8px 12px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);">
+            <option value="bdcs"   ${_fixedState.group==='bdcs'?'selected':''}>🏢 BD &amp; CS (55 MCQ + 5 Essay)</option>
+            <option value="others" ${_fixedState.group==='others'?'selected':''}>🏛️ Other Departments (25 MCQ)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Target User (${groupUsers.length})</label>
+          <select onchange="onFixedUserChange(this.value)" style="width:100%;padding:8px 12px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);">
+            <option value="">-- Select user --</option>
+            ${groupUsers.map(([un, ud]) => `<option value="${un}" ${un===_fixedState.user?'selected':''}>${un}${ud.fullName?' — '+ud.fullName:''}${fixedMap[un]?' 🎯':''}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      ${!qb || !qs.length ? `<div style="color:var(--warning);font-size:0.84rem;padding:12px 0;">⚠️ No Question Bank uploaded for this group yet. Upload a file in the <strong>Question Bank</strong> tab first.</div>` : `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:12px 0;padding:12px 14px;background:var(--bg-secondary);border-radius:10px;border:1px solid var(--border);">
+        <div style="font-size:0.83rem;">
+          Selected: <strong style="color:${selMCQ===targetMCQ?'var(--success)':'var(--gold)'}">${selMCQ}/${targetMCQ} MCQ</strong>
+          ${isBDCSG ? ` &nbsp;·&nbsp; <strong style="color:${selEssay===targetEssay?'var(--success)':'#6496ff'}">${selEssay}/${targetEssay} Essay</strong> &nbsp;·&nbsp; <span>${selLiet} Liet</span>` : ''}
+          &nbsp;·&nbsp; Total: <strong>${selectedQs.length}</strong> Qs (<strong>${selPts}</strong> pts)
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-xs edi" onclick="autoPickFixed()">🎲 Auto-Pick (${targetMCQ} MCQ${targetEssay?' + '+targetEssay+' Essay':''})</button>
+          ${otherFixedUsers.length ? `
+          <select onchange="if(this.value){copyFixedFromUser(this.value);this.value='';}" style="padding:4px 8px;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;color:var(--text-secondary);font-size:0.74rem;">
+            <option value="">📋 Copy from user…</option>
+            ${otherFixedUsers.map(([u]) => `<option value="${u}">${u}</option>`).join('')}
+          </select>` : ''}
+          <button class="btn-xs del" onclick="clearFixedSelection()">✕ Clear</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <input type="text" placeholder="🔍 Search questions…" value="${(_fixedState.search||'').replace(/"/g,'&quot;')}"
+          oninput="_fixedState.search=this.value;renderFixedTab();"
+          style="flex:1;min-width:180px;padding:7px 10px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:7px;color:var(--text-primary);font-size:0.8rem;">
+        <select onchange="_fixedState.filter=this.value;renderFixedTab();"
+          style="padding:7px 10px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:7px;color:var(--text-primary);font-size:0.8rem;">
+          <option value="all"      ${_fixedState.filter==='all'?'selected':''}>All (${qs.length})</option>
+          <option value="selected" ${_fixedState.filter==='selected'?'selected':''}>✅ Selected (${selectedQs.length})</option>
+          <option value="pinned"   ${_fixedState.filter==='pinned'?'selected':''}>📌 Pinned</option>
+          <option value="mcq"      ${_fixedState.filter==='mcq'?'selected':''}>MCQ</option>
+          ${isBDCSG ? `<option value="essay" ${_fixedState.filter==='essay'?'selected':''}>Essay</option>` : ''}
+          <option value="liet"     ${_fixedState.filter==='liet'?'selected':''}>⚠ Liet</option>
+        </select>
+      </div>
+
+      <div class="qbank-preview" style="max-height:360px;">
+        ${filteredQs.map(q => {
+          const checked = _fixedState.selectedIds.has(String(q.id));
+          return `<label class="qbank-q-row" style="cursor:pointer;${checked?'background:rgba(0,214,143,0.06);border-left:3px solid var(--success);padding-left:8px;':''}">
+            <input type="checkbox" ${checked?'checked':''} onchange="toggleFixedQ('${q.id}',this.checked)" style="margin-right:8px;accent-color:var(--success);cursor:pointer;">
+            <span class="qbank-q-num">#${q.id}</span>
+            <span class="qbank-q-text">${q.text.length>95?q.text.slice(0,95)+'…':q.text}</span>
+            ${q.pinned ? '<span class="qbank-tag" style="background:rgba(255,165,0,0.18);color:#FFA500;">📌 Pin</span>' : ''}
+            <span class="qbank-tag ${q.type==='Essay'?'essay':'mcq'}">${q.type==='Essay'?'Essay':'MCQ'}</span>
+            ${q.isLiet?'<span class="qbank-tag liet">Liet</span>':''}
+            <span class="qbank-tag pts">${q.points}pts</span>
+          </label>`;
+        }).join('') || '<div style="padding:16px;text-align:center;color:var(--text-muted);font-size:0.82rem;">No matching questions.</div>'}
+      </div>
+
+      <div style="margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="saveFixedTestForUser()" style="padding:9px 22px;font-size:0.88rem;">💾 Save Fixed Test for User</button>
+        <span style="font-size:0.76rem;color:var(--text-muted);">Note: Only applies if the user has not opened/submitted the test yet.</span>
+      </div>`}
+    </div>
+
+    <div class="section-title" style="margin-top:24px;">Assigned Fixed Tests — ${fmtMonth(_fixedState.month)} (${Object.keys(fixedMap).length})</div>
+    ${assignedRows ? `
+    <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:12px;overflow-x:auto;">
+      <table style="width:100%;border-collapse:collapse;font-size:0.83rem;">
+        <thead><tr style="background:var(--bg-secondary);text-align:left;">
+          <th style="padding:10px 14px;">User</th>
+          <th style="padding:10px 14px;">Group</th>
+          <th style="padding:10px 14px;">Fixed Set</th>
+          <th style="padding:10px 14px;">Updated</th>
+          <th style="padding:10px 14px;">Actions</th>
+        </tr></thead>
+        <tbody>${assignedRows}</tbody>
+      </table>
+    </div>` : `<div class="empty-state" style="padding:28px;">No fixed tests assigned for ${fmtMonth(_fixedState.month)} yet — all users will get randomized tests.</div>`}`;
+}
+
+function onFixedMonthChange(m) {
+  _fixedState.month = m;
+  _fixedState.selectedIds = new Set();
+  renderFixedTab();
+}
+function onFixedGroupChange(g) {
+  _fixedState.group = g;
+  _fixedState.user = '';
+  _fixedState.selectedIds = new Set();
+  renderFixedTab();
+}
+function onFixedUserChange(u) {
+  _fixedState.user = u;
+  const existing = _getFixedTestsLocal(_fixedState.month)[u];
+  if (existing && existing.group === _fixedState.group && Array.isArray(existing.questions)) {
+    _fixedState.selectedIds = new Set(existing.questions.map(q => String(q.id)));
+  } else {
+    _fixedState.selectedIds = new Set();
+  }
+  renderFixedTab();
+}
+function loadFixedUser(u, g) {
+  _fixedState.group = g;
+  _fixedState.user  = u;
+  const existing = _getFixedTestsLocal(_fixedState.month)[u];
+  _fixedState.selectedIds = new Set((existing?.questions || []).map(q => String(q.id)));
+  renderFixedTab();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function toggleFixedQ(qid, checked) {
+  if (checked) _fixedState.selectedIds.add(String(qid));
+  else _fixedState.selectedIds.delete(String(qid));
+  renderFixedTab();
+}
+function clearFixedSelection() {
+  _fixedState.selectedIds = new Set();
+  renderFixedTab();
+}
+function autoPickFixed() {
+  const qb = getQBank(_fixedState.group);
+  if (!qb?.questions?.length) return;
+  const isBDCSG = _fixedState.group === 'bdcs';
+  const allMCQ = qb.questions.filter(q => q.type === 'MCQ');
+  const targetMCQ = Math.min(isBDCSG ? TEST_QUOTA.bdcs.mcq : TEST_QUOTA.others.mcq, allMCQ.length);
+  const pinnedMCQ = allMCQ.filter(q => q.pinned).slice(0, targetMCQ);
+  const unpinned  = allMCQ.filter(q => !q.pinned);
+  let pickedMCQ;
+  if (isBDCSG) {
+    const lietPool   = shuffle(unpinned.filter(q => q.isLiet));
+    const normalPool = shuffle(unpinned.filter(q => !q.isLiet));
+    const needLiet   = Math.max(0, Math.min(TEST_QUOTA.bdcs.liet, targetMCQ) - pinnedMCQ.filter(q => q.isLiet).length);
+    const rem        = Math.max(0, targetMCQ - pinnedMCQ.length);
+    const pLiet      = lietPool.slice(0, Math.min(needLiet, rem));
+    const pNorm      = normalPool.slice(0, Math.max(0, rem - pLiet.length));
+    const extra      = Math.max(0, rem - pLiet.length - pNorm.length);
+    pickedMCQ = [...pinnedMCQ, ...pLiet, ...pNorm, ...(extra > 0 ? lietPool.slice(pLiet.length, pLiet.length + extra) : [])];
+  } else {
+    pickedMCQ = [...pinnedMCQ, ...shuffle(unpinned).slice(0, Math.max(0, targetMCQ - pinnedMCQ.length))];
+  }
+  const pickedEssay = isBDCSG ? shuffle(qb.questions.filter(q => q.type === 'Essay')).slice(0, TEST_QUOTA.bdcs.essay) : [];
+  _fixedState.selectedIds = new Set([...pickedMCQ, ...pickedEssay].map(q => String(q.id)));
+  renderFixedTab();
+}
+function copyFixedFromUser(srcUser) {
+  const src = _getFixedTestsLocal(_fixedState.month)[srcUser];
+  if (!src?.questions?.length) return;
+  _fixedState.selectedIds = new Set(src.questions.map(q => String(q.id)));
+  renderFixedTab();
+}
+function saveFixedTestForUser() {
+  if (!_fixedState.user) { alert('Please select a target user first.'); return; }
+  const qb = getQBank(_fixedState.group);
+  if (!qb?.questions?.length) { alert('Question bank is empty.'); return; }
+  const picked = qb.questions.filter(q => _fixedState.selectedIds.has(String(q.id)));
+  if (!picked.length) { alert('Please select at least 1 question.'); return; }
+
+  const mcqCount   = picked.filter(q => q.type === 'MCQ').length;
+  const essayCount = picked.filter(q => q.type === 'Essay').length;
+  const lietCount  = picked.filter(q => q.isLiet).length;
+  const totalPoints = picked.reduce((s,q) => s + (q.points || 0), 0);
+
+  // Ensure all selected question keys exist in gentest_keys/{group}/{month} for server-side grading
+  const existingKeys = getGenTestKeys(_fixedState.group, _fixedState.month) || {};
+  const mergedKeys   = { ...existingKeys, ..._buildKeysMap(picked) };
+  saveGenTestKeys(_fixedState.group, _fixedState.month, mergedKeys);
+
+  // Save stripped fixed test to fixed_tests/{month}/{username}
+  const entry = {
+    month:       _fixedState.month,
+    group:       _fixedState.group,
+    username:    _fixedState.user,
+    questions:   picked.map(_stripSensitiveQ),
+    totalPoints,
+    mcqCount,
+    essayCount,
+    lietCount,
+    updatedAt:   new Date().toISOString(),
+    updatedBy:   CUR_USER,
+  };
+  _saveFixedTestEntry(_fixedState.month, _fixedState.user, entry);
+  alert(`✅ Fixed test saved for "${_fixedState.user}" (${mcqCount} MCQ${essayCount?' + '+essayCount+' Essay':''}, ${totalPoints} pts).`);
+  renderFixedTab();
+}
+function removeFixedUser(un) {
+  if (!confirm(`Remove fixed test for "${un}"? They will receive a normal randomized test instead.`)) return;
+  _delFixedTestEntry(_fixedState.month, un);
+  if (_fixedState.user === un) _fixedState.selectedIds = new Set();
+  renderFixedTab();
 }
 
 // ===== SUPPLEMENTARY SCHEDULE TAB =====
@@ -1942,6 +2449,7 @@ function deleteCfg(m) {
   if (!confirm(`Delete test configuration for ${fmtMonth(m)}?`)) return;
   const cfgs=getMC(); delete cfgs[m]; saveMC(cfgs);
   delGenTest('bdcs', m); delGenTest('others', m);
+  delGenTestKeys('bdcs', m); delGenTestKeys('others', m);
   renderSetupTab();
 }
 
@@ -2366,7 +2874,7 @@ function applyTemplateToAll(month) {
 }
 
 function bulkApplyKeywords(month) {
-  const gt = getGenTest('bdcs', month);
+  const gt = getGenTestWithKeys('bdcs', month);
   const qb = getQBank('bdcs');
   const cfg = getMC()[month] || {};
   const passBDCS = cfg.passBDCS ?? 250;
@@ -2402,7 +2910,7 @@ function bulkApplyKeywords(month) {
 }
 
 function openBulkEssayModal(month) {
-  const gt = getGenTest('bdcs', month);
+  const gt = getGenTestWithKeys('bdcs', month);
   const qb = getQBank('bdcs');
   const qs = (gt?.questions || qb?.questions || []).filter(q => q.type === 'Essay');
   if (!qs.length) { alert('No essay questions found for this month.'); return; }
@@ -2482,7 +2990,7 @@ function getGeminiKey() { return localStorage.getItem('wmt_gemini_key') || ''; }
 function openEssayModal(un, month) {
   const sub = getSubmission(un, month);
   const qb  = getQBank('bdcs');
-  const gt  = getGenTest('bdcs', month);
+  const gt  = getGenTestWithKeys('bdcs', month);
   if (!sub || !sub.essayAnswers) { alert('Submission not found.'); return; }
 
   document.getElementById('essayModal')?.remove();
@@ -2695,7 +3203,7 @@ function buildPreviewQHTML(q, idx, group, m) {
 }
 
 function editGenQ(idx) {
-  const gt = getGenTest(_gtCtx.group, _gtCtx.m);
+  const gt = getGenTestWithKeys(_gtCtx.group, _gtCtx.m);
   if (!gt) return;
   const q = gt.questions[idx];
   const isMCQ = q.type === 'MCQ';
@@ -2760,14 +3268,14 @@ function editGenQ(idx) {
 }
 
 function cancelEditGenQ(idx) {
-  const gt = getGenTest(_gtCtx.group, _gtCtx.m);
+  const gt = getGenTestWithKeys(_gtCtx.group, _gtCtx.m);
   if (!gt) return;
   document.getElementById(`pqi_${idx}`).outerHTML =
     buildPreviewQHTML(gt.questions[idx], idx, _gtCtx.group, _gtCtx.m);
 }
 
 function saveGenQ(idx) {
-  const gt = getGenTest(_gtCtx.group, _gtCtx.m);
+  const gt = getGenTestWithKeys(_gtCtx.group, _gtCtx.m);
   if (!gt) return;
   const q = gt.questions[idx];
   const isMCQ = q.type === 'MCQ';
@@ -2791,9 +3299,30 @@ function saveGenQ(idx) {
     q.keywordsRequired = Math.max(1, parseInt(document.getElementById(`eq_kwReq_${idx}`)?.value) || q.keywords.length || 1);
   }
 
-  // Recalculate totals
-  gt.totalPoints = gt.questions.reduce((s, q) => s + q.points, 0);
-  saveGenTest(_gtCtx.group, _gtCtx.m, gt);
+  // Sync edits into mcqPool / essayQuestions so future per-user draws also get the fix
+  if (isMCQ && Array.isArray(gt.mcqPool)) {
+    const mp = gt.mcqPool.find(x => x.id === q.id);
+    if (mp) Object.assign(mp, q);
+  } else if (!isMCQ && Array.isArray(gt.essayQuestions)) {
+    const ep = gt.essayQuestions.find(x => x.id === q.id);
+    if (ep) Object.assign(ep, q);
+  }
+
+  // Recalculate totals & save public gentest (stripped of answers) + separate keys
+  gt.totalPoints = gt.questions.reduce((s, x) => s + (x.points || 0), 0);
+  const keys = getGenTestKeys(_gtCtx.group, _gtCtx.m) || _buildKeysMap([...(gt.mcqPool || []), ...(gt.essayQuestions || []), ...gt.questions]);
+  keys[q.id] = {
+    type: q.type, points: q.points, isLiet: !!q.isLiet,
+    ...(isMCQ ? { correct: q.correct } : {}),
+    ...(!isMCQ && q.keywords?.length ? { keywords: q.keywords, keywordsRequired: q.keywordsRequired } : {}),
+  };
+  saveGenTestKeys(_gtCtx.group, _gtCtx.m, keys);
+  saveGenTest(_gtCtx.group, _gtCtx.m, {
+    ...gt,
+    questions:      (gt.questions || []).map(_stripSensitiveQ),
+    mcqPool:        (gt.mcqPool || []).map(_stripSensitiveQ),
+    essayQuestions: (gt.essayQuestions || []).map(_stripSensitiveQ),
+  });
 
   // Optionally propagate fix to the question bank so future tests use the corrected version
   if (document.getElementById(`eq_alsoBank_${idx}`)?.checked) {
@@ -2806,6 +3335,8 @@ function saveGenQ(idx) {
         bq.isLiet = q.isLiet;
         if (isMCQ) { bq.opts = q.opts; bq.correct = q.correct; }
         else        { bq.rubric = q.rubric; bq.keywords = q.keywords; bq.keywordsRequired = q.keywordsRequired; }
+        qb.totalPoints = qb.questions.reduce((s, x) => s + (x.points || 0), 0);
+        qb.updatedAt   = new Date().toISOString();
         saveQBank(_gtCtx.group, qb);
       }
     }
@@ -2869,8 +3400,8 @@ function regradeAllSubmissions(group, month, updatedGT) {
         const updated = gtQMap[q.id] ? { ...q, ...gtQMap[q.id] } : q;
         sub.questionSnapshot[q.id] = {
           text: updated.text, type: updated.type, isLiet: !!updated.isLiet, points: updated.points,
-          ...(updated.type === 'MCQ' ? { opts: updated.opts, correct: updated.correct } : {}),
-          ...(updated.rubric         ? { rubric: updated.rubric }                        : {})
+          ...(updated.type === 'MCQ' ? { opts: updated.opts } : {}),
+          ...(updated.rubric         ? { rubric: updated.rubric } : {})
         };
       });
     }
@@ -2897,7 +3428,7 @@ function regradeAllSubmissions(group, month, updatedGT) {
 }
 
 function openTestPreviewModal(m, group) {
-  const gt = getGenTest(group, m);
+  const gt = getGenTestWithKeys(group, m);
   if (!gt || !gt.questions?.length) { alert('No test available for this group.'); return; }
 
   document.getElementById('testPreviewModal')?.remove();

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wmt_theme")||"dark");}catch(e){}</script>
@@ -51,14 +51,15 @@ body { background: var(--bg-primary); color: var(--text-primary); font-family: '
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="firebase-config.js"></script>
+<script src="firebase-config.js?v=20261218"></script>
 <script src="lang.js?v=6"></script>
 <script>
 // Auth guard
 (function() {
   const u = localStorage.getItem('wmt_user');
   const users = JSON.parse(localStorage.getItem('wmt_users_db') || '{}');
-  if (!u || !users[u]) window.location.href = 'index.html';
+  if (!u || !users[u]) { window.location.href = 'index.html'; return; }
+  if (users[u].role === 'test_manager') { window.location.replace('monthlytest.html'); }
 })();
 
 // These will be populated after sync

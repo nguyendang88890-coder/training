@@ -1,4 +1,4 @@
-﻿// ===== SHARED MODULE LOGIC =====
+// ===== SHARED MODULE LOGIC =====
 
 // Apply saved theme immediately (before render) to prevent flash
 (function(){ try { var t=localStorage.getItem('wmt_theme')||'dark'; document.documentElement.setAttribute('data-theme',t); } catch(e){} })();
@@ -24,16 +24,16 @@ function _lsSafe(key, value) {
 function getUsersDB() {
   let users = JSON.parse(localStorage.getItem('wmt_users_db') || 'null');
   if (!users) {
-    // Seed local-only defaults — do NOT push to Firebase (would overwrite real registered users)
-    users = {
-      admin:   { password: 'wmt2026',  role: 'admin',   createdAt: new Date().toISOString() },
-      trainee: { password: 'train123', role: 'trainee', createdAt: new Date().toISOString() }
-    };
-    _lsSafe('wmt_users_db', JSON.stringify(users));
-  }
-  if (!users.admin) {
-    users.admin = { password: 'wmt2026', role: 'admin', createdAt: new Date().toISOString() };
-    _lsSafe('wmt_users_db', JSON.stringify(users));
+    // Only seed offline defaults when Firebase is not connected
+    if (!window.FDB) {
+      users = {
+        admin:   { password: 'wmt2026',  role: 'admin',   createdAt: new Date().toISOString() },
+        trainee: { password: 'train123', role: 'trainee', createdAt: new Date().toISOString() }
+      };
+      _lsSafe('wmt_users_db', JSON.stringify(users));
+    } else {
+      users = {};
+    }
   }
 
   // ── Field migration: add new fields to existing accounts (local only) ───────
@@ -82,6 +82,14 @@ function adminPushUserMigration() {
   const users = getUsersDB();
   if (!user || !users[user]) {
     window.location.href = 'index.html';
+    return;
+  }
+  // Test Manager is strictly restricted to monthlytest.html (test setup & questions only)
+  if (users[user].role === 'test_manager') {
+    const page = (window.location.pathname.split('/').pop() || '').toLowerCase();
+    if (page !== 'monthlytest.html') {
+      window.location.replace('monthlytest.html');
+    }
   }
 })();
 
@@ -530,12 +538,15 @@ function getSidebarHTML(activeModule) {
   const udata   = users[user] || {};
   const isAdmin = udata.role === 'admin';
   const isMod   = udata.role === 'mod';
+  const isTestMgr = udata.role === 'test_manager';
   const isLeader = udata.isLeader === true;
 
   // Pre-compute role display string to avoid IIFE inside template literal
   let userRoleDisplay;
   if (isAdmin) {
     userRoleDisplay = 'Administrator';
+  } else if (isTestMgr) {
+    userRoleDisplay = '📝 Test Manager';
   } else if (isMod && isLeader) {
     userRoleDisplay = '🛡️ Moderator · 🏆 Leader';
   } else if (isMod) {
@@ -574,7 +585,16 @@ function getSidebarHTML(activeModule) {
         <div class="user-role">${userRoleDisplay}</div>
       </div>
     </div>
-    ${(!isAdmin && !isMod) ? `<button class="sidebar-edit-profile" onclick="openProfileModal()">✎ Edit Profile</button>` : ''}
+    ${(!isAdmin && !isMod && !isTestMgr) ? `<button class="sidebar-edit-profile" onclick="openProfileModal()">✎ Edit Profile</button>` : ''}
+    ${isTestMgr ? `
+    <nav class="sidebar-nav">
+      <div class="nav-section-title">Test Management</div>
+      <a href="monthlytest.html" class="nav-item ${activeModule === 'monthlytest' ? 'active' : ''}">
+        <span class="nav-icon">🗓️</span> Monthly Test
+        <span class="nav-badge" style="background:rgba(167,139,250,0.18);color:#a78bfa;">MGR</span>
+      </a>
+    </nav>
+    ` : `
     <nav class="sidebar-nav">
       <div class="nav-section-title">Training Modules</div>
       <a href="index.html" class="nav-item"><span class="nav-icon">🏠</span> Dashboard</a>
@@ -595,10 +615,10 @@ function getSidebarHTML(activeModule) {
       <a href="monthlytest.html" class="nav-item ${activeModule === 'monthlytest' ? 'active' : ''}">
         <span class="nav-icon">🗓️</span> Monthly Test
         ${isMod
-          ? `<span class="nav-badge" style="background:rgba(100,150,255,0.15);color:#6496ff;">MOD</span>`
-          : !isAdmin && (udata.employeeType || 'new') === 'new'
-            ? `<span class="nav-badge" style="background:rgba(255,61,113,0.12);color:var(--danger);">🔒</span>`
-            : `<span class="nav-badge">MTH</span>`}
+            ? `<span class="nav-badge" style="background:rgba(100,150,255,0.15);color:#6496ff;">MOD</span>`
+            : !isAdmin && (udata.employeeType || 'new') === 'new'
+              ? `<span class="nav-badge" style="background:rgba(255,61,113,0.12);color:var(--danger);">🔒</span>`
+              : `<span class="nav-badge">MTH</span>`}
       </a>
       ${(!isMod && isBDCS) ? `<a href="interview.html" class="nav-item ${activeModule === 'interview' ? 'active' : ''}">
         <span class="nav-icon">🎤</span> Interview
@@ -649,6 +669,7 @@ function getSidebarHTML(activeModule) {
         <span class="nav-badge" style="background:rgba(43,92,230,0.15);color:#6496ff;">↗</span>
       </a>
     </nav>
+    `}
     <div class="sidebar-footer">
       <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()"></button>
       <button class="logout-btn" onclick="doLogout()">🚪 Sign Out</button>

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wmt_theme")||"dark");}catch(e){}</script>
@@ -46,10 +46,10 @@
 .q-tag.liet  { background: rgba(255,61,113,0.1); color: var(--danger); }
 .q-tag.pts   { background: rgba(90,90,120,0.15); color: var(--text-muted); }
 
-.q-text { font-size: 0.92rem; color: var(--text-primary); line-height: 1.55; margin-bottom: 16px; font-weight: 500; }
+.q-text { font-size: 0.92rem; color: var(--text-primary); line-height: 1.55; margin-bottom: 16px; font-weight: 500; user-select: none; -webkit-user-select: none; }
 
 /* MCQ options */
-.q-opts { display: flex; flex-direction: column; gap: 8px; }
+.q-opts { display: flex; flex-direction: column; gap: 8px; user-select: none; -webkit-user-select: none; }
 .q-opt  {
   display: flex; align-items: center; gap: 12px; padding: 10px 14px;
   border: 1px solid var(--border); border-radius: 9px; cursor: pointer; transition: all .15s;
@@ -125,8 +125,8 @@
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="firebase-config.js"></script>
-<script src="module-common.js"></script>
+<script src="firebase-config.js?v=20261218"></script>
+<script src="module-common.js?v=20261218"></script>
 <script src="lang.js?v=6"></script>
 <script>
 // ===== DATA HELPERS =====
@@ -259,6 +259,23 @@ function _resolveMonthState() {
   return true;
 }
 
+// Strip sensitive answer/grading fields so trainee localStorage never holds keys
+function _stripQ(q) {
+  if (!q) return q;
+  const { correct: _c, keywords: _kw, keywordsRequired: _kwr, ...pub } = q;
+  return pub;
+}
+function _stripGenTest(gt) {
+  if (!gt) return gt;
+  const norm = v => (Array.isArray(v) ? v : Object.values(v || {})).map(_stripQ);
+  return {
+    ...gt,
+    ...(gt.questions      ? { questions:      norm(gt.questions) }      : {}),
+    ...(gt.mcqPool        ? { mcqPool:        norm(gt.mcqPool) }        : {}),
+    ...(gt.essayQuestions ? { essayQuestions: norm(gt.essayQuestions) } : {}),
+  };
+}
+
 // Helper: backfill questionSnapshot from per-user locked questions (or group qbank as fallback)
 function _backfillSnapshot(sub) {
   if (sub.questionSnapshot) return;
@@ -269,8 +286,8 @@ function _backfillSnapshot(sub) {
   qSource.forEach(q => {
     snapshot[q.id] = {
       text: q.text, type: q.type, isLiet: !!q.isLiet, points: q.points,
-      ...(q.type === 'MCQ' ? { opts: q.opts, correct: q.correct } : {}),
-      ...(q.rubric         ? { rubric: q.rubric }                  : {})
+      ...(q.type === 'MCQ' ? { opts: q.opts } : {}),
+      ...(q.rubric         ? { rubric: q.rubric } : {})
     };
   });
   sub.questionSnapshot = snapshot;
@@ -280,7 +297,7 @@ function _backfillSnapshot(sub) {
 document.addEventListener('DOMContentLoaded', async function() {
   try {
   if (!CUR_USER) { location.href = 'index.html'; return; }
-  if (ALL_USERS[CUR_USER]?.role === 'admin') { location.href = 'monthlytest.html'; return; }
+  if (ALL_USERS[CUR_USER]?.role === 'admin' || ALL_USERS[CUR_USER]?.role === 'test_manager') { location.href = 'monthlytest.html'; return; }
   _lsClean(); // purge stale data on every page load
 
   document.getElementById('sidebar').innerHTML = getSidebarHTML('monthlytest');
@@ -321,7 +338,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             }
           }).catch(() => {}),
           FDB.ref(`gentest/${MY_GROUP}/${_currentMonth}`).once('value').then(s => {
-            if (s.exists()) _lsSet(`wmt_gentest_${MY_GROUP}_${_currentMonth}`, JSON.stringify(s.val()));
+            if (s.exists()) _lsSet(`wmt_gentest_${MY_GROUP}_${_currentMonth}`, JSON.stringify(_stripGenTest(s.val())));
           }).catch(() => {}),
           FDB.ref(`reschedule/${CUR_USER}`).once('value').then(s => {
             if (s.exists()) _lsSet(`wmt_monthly_reschedule_${CUR_USER}`, JSON.stringify(s.val()));
@@ -387,7 +404,7 @@ document.addEventListener('DOMContentLoaded', async function() {
           ).once('value').then(s => {
             if (!s.exists()) return;
             if (fetchMonth) {
-              _lsSet(`wmt_gentest_${MY_GROUP}_${fetchMonth}`, JSON.stringify(s.val()));
+              _lsSet(`wmt_gentest_${MY_GROUP}_${fetchMonth}`, JSON.stringify(_stripGenTest(s.val())));
             } else {
               // Last-resort fallback: only write current & previous month
               const now = new Date();
@@ -397,7 +414,7 @@ document.addEventListener('DOMContentLoaded', async function() {
                 `${prev.getFullYear()}-${String(prev.getMonth()+1).padStart(2,'0')}`,
               ]);
               Object.entries(s.val()).forEach(([m, d]) => {
-                if (keep.has(m)) _lsSet(`wmt_gentest_${MY_GROUP}_${m}`, JSON.stringify(d));
+                if (keep.has(m)) _lsSet(`wmt_gentest_${MY_GROUP}_${m}`, JSON.stringify(_stripGenTest(d)));
               });
             }
           });
@@ -489,48 +506,91 @@ document.addEventListener('DOMContentLoaded', async function() {
     return;
   }
 
-  // === PER-USER MCQ RANDOMIZATION ===
-  // Only applies to regular monthly tests that have mcqPool (supp tests use group-level test as-is)
-  if (_qbank.mcqPool?.length && !_suppSchedule) {
-    const curSub = getSubmission(CUR_USER, _currentMonth);
-    if (curSub?.questions?.length) {
-      // Questions already locked — use user's specific set (prevents new random on reload)
-      const lockedTotalPts = curSub.questions.reduce((s,q)=>s+(q.points||0), 0);
-      _qbank = { ..._qbank, questions: curSub.questions, totalPoints: lockedTotalPts };
-    } else {
-      // First open — generate per-user MCQ selection and lock immediately
-      (function _lockUserTest() {
-        function _rnd(arr) {
-          const a = [...arr];
-          for (let i = a.length-1; i>0; i--) { const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
-          return a;
-        }
-        // Defensive: Firebase may return arrays as {0:…,1:…} objects — normalize to array
-        const _toArr  = v => Array.isArray(v) ? v : (v ? Object.values(v) : []);
-        const pool    = _rnd(_toArr(_qbank.mcqPool));
-        const essays  = _toArr(_qbank.essayQuestions);
-        const liet    = _qbank.lietCount  || 0;
-        const mcqQ    = _qbank.mcqCount   || pool.length;
-        const lietPicked   = _rnd(pool.filter(q=>q.isLiet)).slice(0, liet);
-        const normalPicked = pool.filter(q=>!q.isLiet).slice(0, Math.max(0, mcqQ - lietPicked.length));
-        const perUserQs    = _rnd([...lietPicked, ...normalPicked, ...essays]);
-        const totalPts     = perUserQs.reduce((s,q)=>s+(q.points||0), 0);
-
-        // Save locked questions to submission immediately
-        const initSub = curSub || {};
-        initSub.questions  = perUserQs;
-        initSub.startedAt  = initSub.startedAt || new Date().toISOString();
-        // Write synchronously to localStorage first (guaranteed), then Firebase async
-        try { localStorage.setItem('wmt_sub_'+CUR_USER+'_'+_currentMonth, JSON.stringify(initSub)); } catch(e) {}
-        if (window.FDB) {
-          FDB.ref(`submissions/${CUR_USER}/${_currentMonth}`).set(initSub).catch(()=>{});
-        }
-
-        _qbank = { ..._qbank, questions: perUserQs, totalPoints: totalPts };
-      })();
-    }
+  // === FIXED TEST OVERRIDE OR PER-USER MCQ RANDOMIZATION ===
+  // Priority 1: Admin/Test Manager assigned a Fixed Test specifically for this user & month.
+  // Priority 2: Per-user random draw (BD/CS: 55 MCQ with pinned first + up to 10 Liet + 5 fixed Essay = 60 Qs;
+  //             Others: 25 MCQ with pinned first). Locked to submissions/{user}/{month} on first open.
+  const _existingSub = getSubmission(CUR_USER, _currentMonth);
+  let _fixedUserTest = null;
+  if (!_existingSub?.questions?.length && window.FDB) {
+    try {
+      const fSnap = await fbCall(FDB.ref(`fixed_tests/${_currentMonth}/${CUR_USER}`).once('value'), 5000);
+      if (fSnap && fSnap.exists()) _fixedUserTest = fSnap.val();
+    } catch(e) {}
   }
-  // === END PER-USER MCQ RANDOMIZATION ===
+
+  if (_existingSub?.questions?.length) {
+    // Questions already locked — use user's specific set (prevents new random on reload)
+    const lockedQs = _existingSub.questions.map(_stripQ);
+    const lockedTotalPts = lockedQs.reduce((s,q)=>s+(q.points||0), 0);
+    _qbank = { ..._qbank, questions: lockedQs, totalPoints: lockedTotalPts };
+  } else if (_fixedUserTest?.questions?.length) {
+    // Admin/Test Manager assigned a Fixed Test for this user — lock it immediately
+    const _toArr = v => (Array.isArray(v) ? v : (v ? Object.values(v) : [])).map(_stripQ);
+    const fixedQs  = _toArr(_fixedUserTest.questions);
+    const totalPts = fixedQs.reduce((s,q)=>s+(q.points||0), 0);
+    const initSub  = _existingSub || {};
+    initSub.questions   = fixedQs;
+    initSub.isFixedTest = true;
+    initSub.startedAt   = initSub.startedAt || new Date().toISOString();
+    try { localStorage.setItem('wmt_sub_'+CUR_USER+'_'+_currentMonth, JSON.stringify(initSub)); } catch(e) {}
+    if (window.FDB) {
+      FDB.ref(`submissions/${CUR_USER}/${_currentMonth}`).set(initSub).catch(()=>{});
+    }
+    _qbank = { ..._qbank, questions: fixedQs, totalPoints: totalPts };
+  } else if (_qbank.mcqPool?.length) {
+    // First open — generate per-user MCQ selection (pinned MCQs always included!) and lock immediately
+    (function _lockUserTest() {
+      function _rnd(arr) {
+        const a = [...arr];
+        for (let i = a.length-1; i>0; i--) { const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+        return a;
+      }
+      // Defensive: Firebase may return arrays as {0:…,1:…} objects — normalize to array & strip answers
+      const _toArr    = v => (Array.isArray(v) ? v : (v ? Object.values(v) : [])).map(_stripQ);
+      const pool      = _toArr(_qbank.mcqPool);
+      const essays    = IS_BDCS ? _toArr(_qbank.essayQuestions).slice(0, 5) : [];
+      const targetMCQ = Math.min(IS_BDCS ? 55 : 25, pool.length);
+
+      // Pinned MCQs are ALWAYS included in every user's randomized test
+      const pinnedMCQ   = pool.filter(q => q.pinned).slice(0, targetMCQ);
+      const unpinnedMCQ = pool.filter(q => !q.pinned);
+      const remainSlots = Math.max(0, targetMCQ - pinnedMCQ.length);
+
+      let pickedMCQ;
+      if (IS_BDCS) {
+        const lietTarget    = Math.min(_qbank.lietCount ?? 10, targetMCQ);
+        const pinnedLietCnt = pinnedMCQ.filter(q => q.isLiet).length;
+        const needLiet      = Math.max(0, lietTarget - pinnedLietCnt);
+        const lietPool      = _rnd(unpinnedMCQ.filter(q => q.isLiet));
+        const normalPool    = _rnd(unpinnedMCQ.filter(q => !q.isLiet));
+        const lietPicked    = lietPool.slice(0, Math.min(needLiet, remainSlots));
+        const normalPicked  = normalPool.slice(0, Math.max(0, remainSlots - lietPicked.length));
+        // Top up from unused Liet questions if normalPool had fewer than needed
+        const stillNeeded   = Math.max(0, remainSlots - lietPicked.length - normalPicked.length);
+        const extraLiet     = stillNeeded > 0 ? lietPool.slice(lietPicked.length, lietPicked.length + stillNeeded) : [];
+        pickedMCQ = [...pinnedMCQ, ...lietPicked, ...normalPicked, ...extraLiet];
+      } else {
+        pickedMCQ = [...pinnedMCQ, ..._rnd(unpinnedMCQ).slice(0, remainSlots)];
+      }
+
+      const perUserQs = _rnd([...pickedMCQ, ...essays]);
+      const totalPts  = perUserQs.reduce((s,q)=>s+(q.points||0), 0);
+
+      // Save locked questions (stripped of answers) to submission immediately
+      const initSub = _existingSub || {};
+      initSub.questions  = perUserQs;
+      initSub.startedAt  = initSub.startedAt || new Date().toISOString();
+      // Write synchronously to localStorage first (guaranteed), then Firebase async
+      try { localStorage.setItem('wmt_sub_'+CUR_USER+'_'+_currentMonth, JSON.stringify(initSub)); } catch(e) {}
+      if (window.FDB) {
+        FDB.ref(`submissions/${CUR_USER}/${_currentMonth}`).set(initSub).catch(()=>{});
+      }
+
+      _qbank = { ..._qbank, questions: perUserQs, totalPoints: totalPts };
+    })();
+  }
+  // === END FIXED TEST / PER-USER MCQ RANDOMIZATION ===
 
   if (_suppSchedule) {
     document.getElementById('pageTitle').textContent = _suppSchedule.note || 'Supplementary Test';
@@ -565,7 +625,7 @@ function startGentestListener() {
     // First event is the initial load — already have it, skip
     if (_gentestListenerInitial) { _gentestListenerInitial = false; return; }
     if (!snap.exists()) return;
-    const fresh = snap.val();
+    const fresh = _stripGenTest(snap.val());
     // Only act if user is still mid-test (not yet submitted)
     if (!document.getElementById('questionsWrap')) return;
     // Skip if user has per-user locked questions — gentest changes don't affect their set
@@ -822,34 +882,18 @@ async function doSubmit(auto) {
   clearInterval(_timer);
 
   try {
-  // Re-fetch the latest gentest from Firebase before grading (5 s timeout so submit never hangs).
-  if (window.FDB) {
-    try {
-      await Promise.race([
-        FDB.ref(`gentest/${MY_GROUP}/${_currentMonth}`).once('value').then(snap => {
-          if (snap.exists()) {
-            const fresh = snap.val();
-            // Convert Firebase object back to array if needed (Firebase may return objects for arrays)
-            if (fresh && fresh.questions && !Array.isArray(fresh.questions)) {
-              fresh.questions = Object.values(fresh.questions);
-            }
-            _lsSet(`wmt_gentest_${MY_GROUP}_${_currentMonth}`, JSON.stringify(fresh));
-            _qbank = fresh;
-          }
-        }),
-        new Promise(r => setTimeout(r, 5000))
-      ]);
-    } catch(e) { /* keep existing _qbank on network error */ }
-  }
+  // Disable submit button while grading
+  const submitBtn = document.querySelector('.submit-zone .btn-primary');
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '⏳ Grading…'; }
 
-  // BUG FIX: doSubmit() re-fetches the GROUP gentest from Firebase, overwriting _qbank.questions.
-  // Per-user MCQ sets are different from the group set — restore from submission before grading.
+  // Restore per-user locked question set (stripped of answers)
   const _preSub = getSubmission(CUR_USER, _currentMonth);
   if (_preSub?.questions?.length) {
-    _qbank = { ..._qbank, questions: _preSub.questions };
+    _qbank = { ..._qbank, questions: _preSub.questions.map(_stripQ) };
   }
 
   if (!_qbank || !_qbank.questions) {
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '📤 Submit'; }
     alert('Lỗi: Không tìm thấy đề thi. Vui lòng tải lại trang và thử lại.');
     return;
   }
@@ -857,17 +901,34 @@ async function doSubmit(auto) {
   const qs = _qbank.questions;
   const mc = _currentCfg || {};
 
-  // Grade MCQ
-  let mcqScore = 0, lietWrong = 0;
-  const mcqResults = {};
-  qs.forEach(q => {
-    if (q.type !== 'MCQ') return;
-    const ans = _answers[q.id];
-    const correct = ans && q.correct && ans.toUpperCase() === q.correct.toUpperCase();
-    mcqResults[q.id] = { ans: ans||null, correct };
-    if (correct) mcqScore += q.points;
-    else if (q.isLiet) lietWrong++;
-  });
+  // Server-side MCQ grading (answers are NEVER exposed to trainee browser)
+  const mcqQs = qs.filter(q => q.type === 'MCQ');
+  const mcqAnswersPayload = {};
+  mcqQs.forEach(q => { if (_answers[q.id]) mcqAnswersPayload[String(q.id)] = _answers[q.id]; });
+
+  let gradeRes;
+  try {
+    const r = await fetch(`${typeof WMT_GRADER !== 'undefined' ? WMT_GRADER : ''}/api/grade/monthly`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        group: MY_GROUP,
+        month: _currentMonth,
+        answers: mcqAnswersPayload,
+        questionIds: mcqQs.map(q => q.id)
+      })
+    });
+    if (!r.ok) throw new Error('grader ' + r.status);
+    gradeRes = await r.json();
+  } catch(e) {
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '📤 Submit'; }
+    alert('⚠️ Could not reach grading server. Please check your connection and try again.');
+    return;
+  }
+
+  const mcqScore   = gradeRes.mcqScore   || 0;
+  const lietWrong  = gradeRes.lietWrong  || 0;
+  const mcqResults = gradeRes.mcqResults || {};
 
   // Essay answers
   const essayAnswers = {};
@@ -884,13 +945,13 @@ async function doSubmit(auto) {
   }
   // For BD/CS: pass determined after essay grading — save as pending
 
-  // Compact snapshot of question texts/options — used when gentest is no longer cached
+  // Compact snapshot of question texts/options WITHOUT correct answers
   const questionSnapshot = {};
   qs.forEach(q => {
     questionSnapshot[q.id] = {
       text: q.text, type: q.type, isLiet: !!q.isLiet, points: q.points,
-      ...(q.type === 'MCQ' ? { opts: q.opts, correct: q.correct } : {}),
-      ...(q.rubric         ? { rubric: q.rubric }                  : {})
+      ...(q.type === 'MCQ' ? { opts: q.opts } : {}),
+      ...(q.rubric         ? { rubric: q.rubric } : {})
     };
   });
 
@@ -900,6 +961,7 @@ async function doSubmit(auto) {
     submittedAt:      now,
     month:            _currentMonth,
     group:            MY_GROUP,
+    questions:        qs.map(_stripQ),
     mcqScore,
     lietWrong,
     essayAnswers,
@@ -907,6 +969,7 @@ async function doSubmit(auto) {
     questionSnapshot,
     essayPending:     hasEssay,
     provisionalPassed,
+    gradedByServer:   true,
     ..._suppSchedule ? { suppId: _suppSchedule.id, suppNote: _suppSchedule.note } : {}
   };
   saveSubmission(CUR_USER, _currentMonth, submission);
@@ -943,7 +1006,29 @@ async function doSubmit(auto) {
 }
 
 // ===== RESULT SCREEN =====
-function renderResult(sub, mc = {}) {
+let _revealedAnswers = null; // In-memory only — fetched from server ONLY after deadline passes
+
+async function _fetchRevealedAnswers(sub) {
+  try {
+    const r = await fetch(`${typeof WMT_GRADER !== 'undefined' ? WMT_GRADER : ''}/api/monthly/reveal`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        group: sub.group || MY_GROUP,
+        month: sub.month || _currentMonth,
+        username: CUR_USER,
+        suppId: sub.suppId || ''
+      })
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    return data.allowed ? (data.correctAnswers || {}) : null;
+  } catch(e) {
+    return null;
+  }
+}
+
+function renderResult(sub, mc = {}, revealedMap = null) {
   clearInterval(_timer);
   // Prefer per-user locked questions from submission; fall back to live gentest or snapshot
   let qs = (sub.questions?.length ? sub.questions : null) || (_qbank ? _qbank.questions : []);
@@ -955,8 +1040,17 @@ function renderResult(sub, mc = {}) {
   const isBDCSU     = sub.group === 'bdcs';
   const maxScore    = isBDCSU ? 300 : 100;
   const lietMax     = mc.lietMax ?? 10;
-  // Show answers when: no deadline configured, OR deadline has passed
+  // Show answers ONLY when server confirms deadline passed (or legacy local fallback)
   const deadlinePassed = !_effectiveDeadline || Date.now() > new Date(_effectiveDeadline).getTime();
+  const effectiveRevealed = revealedMap || _revealedAnswers;
+  if (deadlinePassed && !effectiveRevealed && qs.some(q => q.type === 'MCQ' && !q.correct)) {
+    _fetchRevealedAnswers(sub).then(map => {
+      if (map && Object.keys(map).length) {
+        _revealedAnswers = map;
+        renderResult(sub, mc, map);
+      }
+    });
+  }
 
   // For BDCS: resolve total score and pass/fail once essay is graded
   const bdcsGraded  = isBDCSU && !sub.essayPending && sub.essayTotal !== undefined;
@@ -1023,7 +1117,7 @@ function renderResult(sub, mc = {}) {
         ${qs.filter(q=>q.type==='MCQ').map((q,idx)=>{
           const res     = sub.mcqResults ? sub.mcqResults[q.id] : null;
           const chosen  = res?.ans?.toUpperCase() || null;
-          const correct = q.correct?.toUpperCase();
+          const correct = (effectiveRevealed?.[String(q.id)] || q.correct || '')?.toUpperCase() || null;
           const isCorr  = res?.correct;
           const opts    = ['A','B','C','D'];
           return `<div style="padding:14px 18px;border-top:${idx>0?'1px solid var(--border)':'none'};${q.isLiet?'border-left:3px solid var(--danger);':''}">

@@ -65,6 +65,14 @@ function _fbPath(key) {
   const subMatch = key.match(/^wmt_sub_(.+)_(\d{4}-\d{2})$/);
   if (subMatch) return `submissions/${subMatch[1]}/${subMatch[2]}`;
 
+  // Fixed tests per user: wmt_fixed_tests_{month}
+  const fixedMatch = key.match(/^wmt_fixed_tests_(\d{4}-\d{2})$/);
+  if (fixedMatch) return `fixed_tests/${fixedMatch[1]}`;
+
+  // Generated test keys (admin/server only): wmt_gentest_keys_{group}_{month}
+  const genKeyMatch = key.match(/^wmt_gentest_keys_(.+)_(\d{4}-\d{2})$/);
+  if (genKeyMatch) return `gentest_keys/${genKeyMatch[1]}/${genKeyMatch[2]}`;
+
   // Generated test: wmt_gentest_{group}_{month}
   const genMatch = key.match(/^wmt_gentest_(.+)_(\d{4}-\d{2})$/);
   if (genMatch) return `gentest/${genMatch[1]}/${genMatch[2]}`;
@@ -93,12 +101,18 @@ window.dbWrite = function(key, value) {
   if (window.FDB) {
     try {
       const parsed = JSON.parse(value);
-      window.FDB.ref(_fbPath(key)).set(parsed)
-        .catch(err => console.warn(`[Firebase] write failed (${key}):`, err.message));
+      return window.FDB.ref(_fbPath(key)).set(parsed)
+        .then(() => true)
+        .catch(err => {
+          console.warn(`[Firebase] write failed (${key}):`, err.message);
+          return false;
+        });
     } catch (e) {
       console.warn(`[Firebase] dbWrite parse error (${key}):`, e.message);
+      return Promise.resolve(false);
     }
   }
+  return Promise.resolve(true);
 };
 
 // ── Remove ─────────────────────────────────────────────────────────────────
@@ -131,11 +145,13 @@ function _lsSet(key, value) {
 function _lsClean(force) {
   const usersDB = JSON.parse(localStorage.getItem('wmt_users_db') || '{}');
   const curUser = localStorage.getItem('wmt_user') || '';
-  const curRole = usersDB[curUser]?.role || '';
-  const isPriv  = curRole === 'admin' || curRole === 'mod';
+  const curRole   = usersDB[curUser]?.role || '';
+  const isPriv    = curRole === 'admin' || curRole === 'mod';
+  const isTestMgr = curRole === 'test_manager';
+  const hasBank   = isPriv || isTestMgr;
 
   // Aggressive: trim wmt_users_db to current user only (saves 200-500 KB for trainees)
-  if (force && curUser && !isPriv && Object.keys(usersDB).length > 1) {
+  if (force && curUser && !hasBank && Object.keys(usersDB).length > 1) {
     const myData = usersDB[curUser];
     if (myData) {
       try { localStorage.setItem('wmt_users_db', JSON.stringify({ [curUser]: myData })); } catch(e) {}
@@ -153,7 +169,7 @@ function _lsClean(force) {
     if (!k || !k.startsWith('wmt_')) continue;
 
     // Trainees: remove other users' personal data left over from old sync
-    if (!isPriv && curUser) {
+    if (!hasBank && curUser) {
       if (/^wmt_(sub|quiz|progress|exam|interview|monthly_reschedule|supp_reschedule|eval)_/.test(k)) {
         const mine = k.startsWith(`wmt_sub_${curUser}_`)          ||
                      k.startsWith(`wmt_quiz_${curUser}_`)          ||
@@ -165,8 +181,8 @@ function _lsClean(force) {
                      k === `wmt_eval_${curUser}`;
         if (!mine) { remove.push(k); continue; }
       }
-      // Full question banks are large and trainees only need gentest (the subset)
-      if (k === 'wmt_qbank_bdcs' || k === 'wmt_qbank_others') {
+      // Full question banks and answer keys are admin/mod only — trainees must never cache them
+      if (k === 'wmt_qbank_bdcs' || k === 'wmt_qbank_others' || k.startsWith('wmt_gentest_keys_')) {
         remove.push(k); continue;
       }
     }
@@ -212,10 +228,10 @@ function _lsClean(force) {
 // syncs on tab switches in admin panel).
 let _lastSyncAt = 0;
 
-window.syncFromFirebase = async function() {
+window.syncFromFirebase = async function(force) {
   if (!window.FDB) return;
   const _now = Date.now();
-  if (_lastSyncAt > 0 && (_now - _lastSyncAt) < 3 * 60 * 1000) {
+  if (!force && _lastSyncAt > 0 && (_now - _lastSyncAt) < 3 * 60 * 1000) {
     console.info('[Firebase] sync throttled — skipping (< 3 min since last sync)');
     return;
   }
@@ -254,37 +270,48 @@ async function _syncCore() {
     const curUser = localStorage.getItem('wmt_user') || '';
 
     // ── Step 1: fetch users ──
-    // Pre-login (curUser empty): must fetch all users so the login form can verify credentials.
-    // Admin/mod: fetch all users.
-    // Trainees: only fetch own record to avoid inflating localStorage.
+    // Security: NEVER download all users (and plaintext passwords) before login.
+    // Pre-login (curUser empty): login verifies users/{username} on-demand.
+    // Admin/mod/leader: fetch all users (leaders need team members' info).
+    // Trainees: only fetch own record.
     try {
-      if (!curUser) {
-        // Not logged in yet — load full users list so login can verify any username/password
-        const allSnap = await window.FDB.ref('users').once('value');
-        if (allSnap.exists()) _lsSet('wmt_users_db', JSON.stringify(allSnap.val()));
-      } else {
+      if (curUser) {
         const mySnap = await window.FDB.ref(`users/${curUser}`).once('value');
         if (mySnap.exists()) {
-          const myData  = mySnap.val();
-          const myRole  = myData.role || '';
-          const mePriv  = myRole === 'admin' || myRole === 'mod';
+          const myData    = mySnap.val();
+          const myRole    = myData.role || '';
+          const mePriv    = myRole === 'admin' || myRole === 'mod';
+          const meTestMgr = myRole === 'test_manager';
+          const meLeader  = myData.isLeader === true;
           if (mePriv) {
             const allSnap = await window.FDB.ref('users').once('value');
             if (allSnap.exists()) _lsSet('wmt_users_db', JSON.stringify(allSnap.val()));
+          } else if (meLeader || meTestMgr) {
+            // Leaders & Test Managers need user roster without other users' passwords
+            const allSnap = await window.FDB.ref('users').once('value');
+            if (allSnap.exists()) {
+              const sanitized = {};
+              Object.entries(allSnap.val()).forEach(([un, ud]) => {
+                if (un === curUser) { sanitized[un] = ud; return; }
+                const { password: _pw, ...safe } = ud || {};
+                sanitized[un] = safe;
+              });
+              _lsSet('wmt_users_db', JSON.stringify(sanitized));
+            }
           } else {
-            // Trainees: merge own record into existing db
-            const existing = JSON.parse(localStorage.getItem('wmt_users_db') || '{}');
-            existing[curUser] = myData;
-            _lsSet('wmt_users_db', JSON.stringify(existing));
+            // Trainees: store ONLY own record (prevents leaking other users' passwords)
+            _lsSet('wmt_users_db', JSON.stringify({ [curUser]: myData }));
           }
         }
       }
     } catch(e) { console.warn('[Firebase] users sync failed:', e.message); }
 
-    const usersDB  = JSON.parse(localStorage.getItem('wmt_users_db') || '{}');
-    const allUsers = Object.keys(usersDB);
-    const curRole  = usersDB[curUser]?.role || '';
-    const isPriv   = curRole === 'admin' || curRole === 'mod';
+    const usersDB   = JSON.parse(localStorage.getItem('wmt_users_db') || '{}');
+    const allUsers  = Object.keys(usersDB);
+    const curRole   = usersDB[curUser]?.role || '';
+    const isPriv    = curRole === 'admin' || curRole === 'mod';
+    const isTestMgr = curRole === 'test_manager';
+    const hasBank   = isPriv || isTestMgr;
 
     // ── Step 2: global data ──
     // monthly_scores handled separately below (trimmed to 6 months for admins)
@@ -294,8 +321,8 @@ async function _syncCore() {
       { fb: 'supp_schedules',  ls: 'wmt_supp_schedules' },
       { fb: 'proposals',       ls: 'wmt_proposals' },
       { fb: 'interviews_list', ls: 'wmt_interviews_list' },
-      // qbanks only for admin/mod (large — trainees use gentest)
-      ...(isPriv ? [
+      // qbanks only for admin/mod/test_manager (large & contain answers — trainees use sanitized gentest)
+      ...(hasBank ? [
         { fb: 'qbank/bdcs',   ls: 'wmt_qbank_bdcs' },
         { fb: 'qbank/others', ls: 'wmt_qbank_others' },
       ] : []),
@@ -384,9 +411,15 @@ async function _syncCore() {
         if (!snap.exists()) return;
         Object.entries(snap.val()).forEach(([month, sub]) => {
           if (!_subKeep.has(month)) return; // skip old months
-          // strip questionSnapshot for everyone (large, re-derivable from gentest/qbank)
-          const toStore = { ...sub, questionSnapshot: undefined };
-          _lsSet(`wmt_sub_${u}_${month}`, JSON.stringify(toStore));
+          // strip questionSnapshot (large) and defensively strip correct answers for trainees
+          const cleanSub = { ...sub, questionSnapshot: undefined };
+          if (!isPriv && Array.isArray(cleanSub.questions)) {
+            cleanSub.questions = cleanSub.questions.map(q => {
+              const { correct: _c, keywords: _kw, keywordsRequired: _kwr, ...pub } = q || {};
+              return pub;
+            });
+          }
+          _lsSet(`wmt_sub_${u}_${month}`, JSON.stringify(cleanSub));
         });
       } catch(e) { console.warn(`[Firebase] submissions sync failed (${u}):`, e.message); }
     }));
@@ -401,12 +434,33 @@ async function _syncCore() {
         `${prevDate.getFullYear()}-${String(prevDate.getMonth()+1).padStart(2,'0')}`,
       ];
       const myGroup = (JSON.parse(localStorage.getItem('wmt_users_db') || '{}')?.[curUser]?.testGroup) || 'others';
-      const groups  = isPriv ? ['bdcs', 'others'] : (myGroup === 'bdcs' ? ['bdcs'] : ['others']);
+      const groups  = hasBank ? ['bdcs', 'others'] : (myGroup === 'bdcs' ? ['bdcs'] : ['others']);
       await Promise.all(groups.flatMap(g =>
         months.map(async m => {
           try {
             const snap = await window.FDB.ref(`gentest/${g}/${m}`).once('value');
-            if (snap.exists()) _lsSet(`wmt_gentest_${g}_${m}`, JSON.stringify(snap.val()));
+            if (snap.exists()) {
+              let val = snap.val();
+              // Defensively strip answers for trainees (handles legacy gentests)
+              if (!hasBank && val) {
+                const stripArr = arr => (Array.isArray(arr) ? arr : Object.values(arr || {})).map(q => {
+                  const { correct: _c, keywords: _kw, keywordsRequired: _kwr, ...pub } = q || {};
+                  return pub;
+                });
+                val = {
+                  ...val,
+                  ...(val.questions      ? { questions:      stripArr(val.questions) }      : {}),
+                  ...(val.mcqPool        ? { mcqPool:        stripArr(val.mcqPool) }        : {}),
+                  ...(val.essayQuestions ? { essayQuestions: stripArr(val.essayQuestions) } : {}),
+                };
+              }
+              _lsSet(`wmt_gentest_${g}_${m}`, JSON.stringify(val));
+            }
+            // Admin/mod/test_manager also syncs separate answer keys
+            if (hasBank) {
+              const kSnap = await window.FDB.ref(`gentest_keys/${g}/${m}`).once('value');
+              if (kSnap.exists()) _lsSet(`wmt_gentest_keys_${g}_${m}`, JSON.stringify(kSnap.val()));
+            }
           } catch(e) { console.warn(`[Firebase] gentest sync failed (${g}/${m}):`, e.message); }
         })
       ));
@@ -414,6 +468,50 @@ async function _syncCore() {
 
   } catch(e) { console.warn('[Firebase] syncFromFirebase error:', e.message); }
 }
+
+// ── Login & Access Audit Logger (IP + GeoIP) ───────────────────────────────
+// Primary: server-side POST /api/audit/login (captures real IP from Nginx/server).
+// Fallback (e.g. local static dev): client fetches https://ipwho.is/ and writes to Firebase.
+window.logUserAccess = async function(username, role, page) {
+  if (!username) return;
+  const payload = {
+    username,
+    role: role || 'trainee',
+    page: page || 'login',
+    userAgent: (navigator.userAgent || '').slice(0, 240)
+  };
+  try {
+    const r = await fetch('/api/audit/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (r.ok) return;
+  } catch(e) {
+    // Grader server not reachable — use client GeoIP fallback
+  }
+  if (!window.FDB) return;
+  try {
+    let geo = {};
+    try {
+      const gr = await fetch('https://ipwho.is/');
+      if (gr.ok) geo = await gr.json();
+    } catch(_) {}
+    await window.FDB.ref(`login_logs/${username}`).push({
+      ip:        geo.ip || 'unknown',
+      city:      geo.city || '',
+      region:    geo.region || '',
+      country:   geo.country || '',
+      isp:       geo.connection?.isp || geo.connection?.org || '',
+      role:      payload.role,
+      page:      payload.page,
+      userAgent: payload.userAgent,
+      timestamp: new Date().toISOString()
+    });
+  } catch(e) {
+    console.warn('[Audit] logUserAccess fallback failed:', e.message);
+  }
+};
 
 // ── Storage usage monitor ──────────────────────────────────────────────────
 // Usage: getStorageStats() in the browser console.

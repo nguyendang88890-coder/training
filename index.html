@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -428,23 +428,23 @@
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="firebase-config.js"></script>
+<script src="firebase-config.js?v=20261218"></script>
 <script src="lang.js?v=6"></script>
 <script>
 // ===== USER DB =====
 function getUsersDB() {
   let users = JSON.parse(localStorage.getItem('wmt_users_db') || 'null');
   if (!users) {
-    // Seed local-only defaults — do NOT push to Firebase (would overwrite real registered users)
-    users = {
-      admin:   { password: 'wmt2026',  role: 'admin',   createdAt: new Date().toISOString() },
-      trainee: { password: 'train123', role: 'trainee', createdAt: new Date().toISOString() }
-    };
-    _lsSet('wmt_users_db', JSON.stringify(users));
-  }
-  if (!users.admin) {
-    users.admin = { password: 'wmt2026', role: 'admin', createdAt: new Date().toISOString() };
-    _lsSet('wmt_users_db', JSON.stringify(users));
+    // Only seed offline defaults when Firebase is not connected
+    if (!window.FDB) {
+      users = {
+        admin:   { password: 'wmt2026',  role: 'admin',   createdAt: new Date().toISOString() },
+        trainee: { password: 'train123', role: 'trainee', createdAt: new Date().toISOString() }
+      };
+      _lsSet('wmt_users_db', JSON.stringify(users));
+    } else {
+      users = {};
+    }
   }
   return users;
 }
@@ -479,23 +479,54 @@ async function doLogin() {
   const btn = document.querySelector('#loginPanel .btn-primary');
   const err = document.getElementById('loginError');
 
-  // Wait for Firebase sync to complete before checking credentials
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Connecting…'; }
-  await _syncReady;
-  if (btn) { btn.disabled = false; btn.textContent = 'Sign In'; }
-
   const u = document.getElementById('username').value.trim().toLowerCase();
   const p = document.getElementById('password').value;
-  const users = getUsersDB();
+  if (!u || !p) {
+    err.textContent = 'Please enter both username and password.';
+    return;
+  }
 
-  if (users[u] && users[u].password === p) {
+  // Fetch ONLY this user's record from Firebase (never download full users DB pre-login)
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Connecting…'; }
+  let userRec = null;
+  if (window.FDB) {
+    try {
+      const snap = await Promise.race([
+        window.FDB.ref('users/' + u).once('value'),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))
+      ]);
+      if (snap.exists()) userRec = snap.val();
+    } catch(e) {
+      console.warn('[WMT] login Firebase lookup error:', e.message);
+    }
+  }
+  if (!userRec) {
+    const localUsers = getUsersDB();
+    userRec = localUsers[u] || null;
+  }
+
+  if (userRec && userRec.password === p) {
     _lsSet('wmt_user', u);
+    _lsSet('wmt_users_db', JSON.stringify({ [u]: userRec }));
+    // Record login IP & GeoIP audit log (non-blocking)
+    if (typeof logUserAccess === 'function') logUserAccess(u, userRec.role || 'trainee', 'login');
+    // Reset sync throttle and pull role-appropriate data now that user is authenticated
+    if (typeof syncFromFirebase === 'function') {
+      await syncFromFirebase(true);
+    }
+    if (btn) { btn.disabled = false; btn.textContent = 'Sign In'; }
     err.textContent = '';
+    // Test Manager is strictly restricted to monthlytest.html
+    if ((userRec.role || getUsersDB()[u]?.role) === 'test_manager') {
+      window.location.replace('monthlytest.html');
+      return;
+    }
     document.getElementById('loginPage').classList.add('hidden');
     document.getElementById('dashboardPage').classList.remove('hidden');
     initDashboard(u);
     autoUpgradeCheck(u);
   } else {
+    if (btn) { btn.disabled = false; btn.textContent = 'Sign In'; }
     err.textContent = 'Invalid username or password. Please try again.';
   }
 }
@@ -714,14 +745,20 @@ function hideForgotPw() {
   document.getElementById('fpSuccess').style.display   = 'none';
 }
 
-function forgotVerify() {
+async function forgotVerify() {
   const un  = document.getElementById('fpUsername').value.trim().toLowerCase();
   const em  = document.getElementById('fpEmail').value.trim().toLowerCase();
   const err = document.getElementById('fpError');
   err.textContent = '';
   if (!un || !em) { err.textContent = 'Please enter both username and email.'; return; }
-  const users = getUsersDB();
-  const u = users[un];
+  let u = null;
+  if (window.FDB) {
+    try {
+      const snap = await window.FDB.ref('users/' + un).once('value');
+      if (snap.exists()) u = snap.val();
+    } catch(e) {}
+  }
+  if (!u) u = getUsersDB()[un];
   if (!u) { err.textContent = 'Username not found.'; return; }
   if (!u.email) { err.textContent = 'No email registered for this account. Please contact admin to reset your password.'; return; }
   if (u.email.trim().toLowerCase() !== em) { err.textContent = 'Email does not match the account.'; return; }
@@ -744,8 +781,10 @@ function forgotSave() {
   if (nw.length < 6) { err.textContent = 'Password must be at least 6 characters.'; return; }
   if (nw !== cf)     { err.textContent = 'Passwords do not match.'; return; }
   const users = getUsersDB();
-  users[un].password = nw;
-  _lsSet('wmt_users_db', JSON.stringify(users));
+  if (users[un]) {
+    users[un].password = nw;
+    _lsSet('wmt_users_db', JSON.stringify(users));
+  }
   if (window.FDB) window.FDB.ref('users/' + un).update({ password: nw })
     .catch(e => console.warn('[WMT] forgotPw Firebase error:', e.message));
   document.getElementById('fpStep2').style.display   = 'none';
@@ -801,14 +840,17 @@ const MODULES = [
 function initDashboard(user) {
   const users    = getUsersDB();
   const udata    = users[user] || {};
-  const isAdmin  = udata.role === 'admin';
-  const isMod    = udata.role === 'mod';
-  const isLeader = udata.isLeader === true;
+  const isAdmin   = udata.role === 'admin';
+  const isMod     = udata.role === 'mod';
+  const isTestMgr = udata.role === 'test_manager';
+  const isLeader  = udata.isLeader === true;
 
   document.getElementById('sidebarUserName').textContent = user;
   let _sidebarRole;
   if (isAdmin) {
     _sidebarRole = 'Administrator';
+  } else if (isTestMgr) {
+    _sidebarRole = '📝 Test Manager';
   } else if (isMod && isLeader) {
     _sidebarRole = '🛡️ Moderator · 🏆 Leader';
   } else if (isMod) {
@@ -828,13 +870,13 @@ function initDashboard(user) {
   document.getElementById('welcomeName').textContent = udata.fullName || user;
   document.getElementById('userAvatar').textContent = user[0].toUpperCase();
 
-  // Edit profile: trainees and leaders only (not admin/mod)
-  if (!isAdmin && !isMod) {
+  // Edit profile: trainees and leaders only (not admin/mod/test_manager)
+  if (!isAdmin && !isMod && !isTestMgr) {
     document.getElementById('editProfileBtn').style.display = 'block';
   }
 
-  // Hide interview link for mods
-  if (isMod) {
+  // Hide interview link for mods & test_managers
+  if (isMod || isTestMgr) {
     document.getElementById('interviewNavItem').style.display = 'none';
   }
 
@@ -856,7 +898,7 @@ function initDashboard(user) {
                     : (_deptBDCS || isAdmin || isMod);
   // BD/CS trainees get extended progress tracking (About WMT + HubSpot count toward total)
   const isRegularBDCS = showHubspot && !isAdmin && !isMod;
-  // Hide interview nav for non-BD/CS users (mods already hidden above)
+  // Hide interview nav for non-BD/CS users
   if (!isRegularBDCS) {
     document.getElementById('interviewNavItem').style.display = 'none';
   }
@@ -1302,7 +1344,7 @@ function renderMtReminderBanner(u) {
 
 function initDashboardNotifications(user) {
   const udata = getUsersDB()[user] || {};
-  if (udata.role === 'admin' || udata.role === 'mod') return; // admin/mod skip reminder
+  if (udata.role === 'admin' || udata.role === 'mod' || udata.role === 'test_manager') return; // admin/mod/test_manager skip reminder
   // Detect & persist timezone
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const p  = _getNotifPrefs(user);
@@ -1326,7 +1368,7 @@ function initDashboardNotifications(user) {
 function _isUpgradeEligible(udata) {
   if (!udata || !udata.createdAt) return false;
   if ((udata.employeeType || 'new') === 'old') return false;
-  if (udata.role === 'admin' || udata.role === 'mod') return false;
+  if (udata.role === 'admin' || udata.role === 'mod' || udata.role === 'test_manager') return false;
   const threshold = new Date(udata.createdAt);
   threshold.setMonth(threshold.getMonth() + 2);
   return Date.now() >= threshold.getTime();
@@ -1429,6 +1471,10 @@ window.addEventListener('load', async function() {
   const user = localStorage.getItem('wmt_user');
   const users = getUsersDB();
   if (user && users[user]) {
+    if (users[user].role === 'test_manager') {
+      window.location.replace('monthlytest.html');
+      return;
+    }
     document.getElementById('loginPage').classList.add('hidden');
     document.getElementById('dashboardPage').classList.remove('hidden');
     initDashboard(user);
