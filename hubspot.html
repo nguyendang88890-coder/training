@@ -641,7 +641,7 @@ const HS_GATE_SECONDS = 45 * 60; // 45 minutes
   const udata  = users[user] || {};
   const role   = (udata.role || '').toLowerCase();
   const dept   = (udata.department || '').toLowerCase();
-  const _deptBDCS = dept === 'bd' || dept === 'cs' || dept.includes('business dev') || dept.includes('customer serv');
+  const _deptBDCS = dept === 'bd' || dept === 'cs' || dept.includes('business dev') || dept.includes('customer serv') || dept.includes('sales');
   const isBDCS = udata.testGroup === 'bdcs' ? true
                : udata.testGroup === 'others' ? false
                : _deptBDCS;

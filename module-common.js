@@ -564,7 +564,7 @@ function getSidebarHTML(activeModule) {
   }
 
   const dept    = (udata.department || '').toLowerCase();
-  const _deptBDCS = dept === 'bd' || dept === 'cs' || dept.includes('business dev') || dept.includes('customer serv');
+  const _deptBDCS = dept === 'bd' || dept === 'cs' || dept.includes('business dev') || dept.includes('customer serv') || dept.includes('sales');
   const isBDCS  = udata.testGroup === 'bdcs' ? true
                 : udata.testGroup === 'others' ? false
                 : _deptBDCS;

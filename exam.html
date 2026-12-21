@@ -322,7 +322,7 @@ function _isBDCS() {
   const dept  = (udata.department || '').toLowerCase();
   if (udata.testGroup === 'bdcs')   return true;
   if (udata.testGroup === 'others') return false;
-  return dept === 'bd' || dept === 'cs' || dept.includes('business dev') || dept.includes('customer serv');
+  return dept === 'bd' || dept === 'cs' || dept.includes('business dev') || dept.includes('customer serv') || dept.includes('sales');
 }
 
 // ===== EXAM STATE =====

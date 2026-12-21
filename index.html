@@ -892,7 +892,7 @@ function initDashboard(user) {
 
   // Show HubSpot for BD/CS users, admins, and mods
   const _dept = (udata.department || '').toLowerCase();
-  const _deptBDCS = _dept === 'bd' || _dept === 'cs' || _dept.includes('business dev') || _dept.includes('customer serv');
+  const _deptBDCS = _dept === 'bd' || _dept === 'cs' || _dept.includes('business dev') || _dept.includes('customer serv') || _dept.includes('sales');
   const showHubspot = udata.testGroup === 'bdcs' ? true
                     : udata.testGroup === 'others' ? false
                     : (_deptBDCS || isAdmin || isMod);

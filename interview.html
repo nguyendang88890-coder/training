@@ -348,7 +348,7 @@ function initPage() {
   const udata     = users[USERNAME] || {};
   const isExisted = (udata.employeeType || 'new') === 'old';
   const _dept     = (udata.department || '').toLowerCase();
-  const _deptBDCS = _dept === 'bd' || _dept === 'cs' || _dept.includes('business dev') || _dept.includes('customer serv');
+  const _deptBDCS = _dept === 'bd' || _dept === 'cs' || _dept.includes('business dev') || _dept.includes('customer serv') || _dept.includes('sales');
   const isBDCS    = udata.testGroup === 'bdcs' ? true : udata.testGroup === 'others' ? false : _deptBDCS;
 
   if (isExisted || !isBDCS) {
