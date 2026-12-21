@@ -600,11 +600,11 @@ function getSidebarHTML(activeModule) {
             ? `<span class="nav-badge" style="background:rgba(255,61,113,0.12);color:var(--danger);">🔒</span>`
             : `<span class="nav-badge">MTH</span>`}
       </a>
-      ${!isMod ? `<a href="interview.html" class="nav-item ${activeModule === 'interview' ? 'active' : ''}">
+      ${(!isMod && isBDCS) ? `<a href="interview.html" class="nav-item ${activeModule === 'interview' ? 'active' : ''}">
         <span class="nav-icon">🎤</span> Interview
         <span class="nav-badge" style="background:rgba(0,214,143,0.15);color:var(--success)">${ivStatus}</span>
       </a>` : ''}
-      ${(!isMod && examPassed && iv?.status === 'completed') ? (() => {
+      ${(!isMod && isBDCS && examPassed && iv?.status === 'completed') ? (() => {
         const ev = JSON.parse(localStorage.getItem('wmt_eval_' + user) || 'null');
         const evBadge = ev?.submittedAt
           ? `<span class="nav-badge" style="background:rgba(0,214,143,0.15);color:var(--success)">✅</span>`

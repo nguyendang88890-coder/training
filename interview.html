@@ -345,8 +345,22 @@ window.addEventListener('load', async function() {
 
 function initPage() {
   const users     = typeof getUsersDB === 'function' ? getUsersDB() : {};
-  const isExisted = (users[USERNAME]?.employeeType || 'new') === 'old';
-  if (isExisted) {
+  const udata     = users[USERNAME] || {};
+  const isExisted = (udata.employeeType || 'new') === 'old';
+  const _dept     = (udata.department || '').toLowerCase();
+  const _deptBDCS = _dept === 'bd' || _dept === 'cs' || _dept.includes('business dev') || _dept.includes('customer serv');
+  const isBDCS    = udata.testGroup === 'bdcs' ? true : udata.testGroup === 'others' ? false : _deptBDCS;
+
+  if (isExisted || !isBDCS) {
+    const hEl = document.querySelector('#existedView .locked-hero h3');
+    const pEl = document.querySelector('#existedView .locked-hero p');
+    if (isExisted) {
+      if (hEl) hEl.textContent = 'No Interview Required';
+      if (pEl) pEl.textContent = 'You are an Existed Employee. No interview is required for your onboarding. Please return to the Dashboard.';
+    } else {
+      if (hEl) hEl.textContent = 'No Interview Required';
+      if (pEl) pEl.textContent = 'Your training track does not require an interview. Please return to the Dashboard.';
+    }
     document.getElementById('existedView').classList.remove('hidden');
     return;
   }

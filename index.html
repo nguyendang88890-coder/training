@@ -856,6 +856,10 @@ function initDashboard(user) {
                     : (_deptBDCS || isAdmin || isMod);
   // BD/CS trainees get extended progress tracking (About WMT + HubSpot count toward total)
   const isRegularBDCS = showHubspot && !isAdmin && !isMod;
+  // Hide interview nav for non-BD/CS users (mods already hidden above)
+  if (!isRegularBDCS) {
+    document.getElementById('interviewNavItem').style.display = 'none';
+  }
   if (showHubspot) {
     document.getElementById('hubspotNavSection').classList.remove('hidden');
     const hsDone = getProgress()['moduleHS_done'];
@@ -1003,6 +1007,7 @@ function initDashboard(user) {
   // Interview card — show if exam passed
   const examData   = JSON.parse(localStorage.getItem('wmt_exam_' + user) || '{}');
   const isExisted  = (users[user]?.employeeType || 'new') === 'old';
+  const needsInterview = isRegularBDCS && !isExisted;
 
   if (examData.passed) {
     document.getElementById('interviewCard').style.display = 'block';
@@ -1011,10 +1016,12 @@ function initDashboard(user) {
     const subEl   = document.getElementById('ivCardSub');
     const btnEl   = document.getElementById('ivCardBtn');
 
-    if (isExisted) {
-      // Existed employees: no interview needed — show completion badge
+    if (!needsInterview) {
+      // Existed employees or non-BD/CS: no interview required
       titleEl.textContent = '⚠️ No Interview Required';
-      descEl.textContent  = 'You are an Existed Employee. No interview is required for your onboarding.';
+      descEl.textContent  = isExisted
+        ? 'You are an Existed Employee. No interview is required for your onboarding.'
+        : 'Your training track (non-BD/CS) does not require an interview. Training complete!';
       subEl.textContent   = '';
       btnEl.style.display = 'none';
       document.getElementById('interviewCardInner').style.background = 'linear-gradient(135deg,rgba(0,214,143,0.08),rgba(0,214,143,0.02))';
@@ -1048,7 +1055,7 @@ function initDashboard(user) {
   // Evaluation card — show when interview completed
   const iv = JSON.parse(localStorage.getItem('wmt_interview_' + user) || 'null');
   const evalData = JSON.parse(localStorage.getItem('wmt_eval_' + user) || 'null');
-  if (examData.passed && !isExisted && iv?.status === 'completed') {
+  if (examData.passed && needsInterview && iv?.status === 'completed') {
     document.getElementById('evalCard').style.display = 'block';
     if (evalData?.submittedAt) {
       document.getElementById('evalCardTitle').textContent  = '✅ Evaluation Completed';
