@@ -197,14 +197,14 @@ function _lsClean(force) {
     if (isPriv && /^wmt_quiz_/.test(k)) { remove.push(k); continue; }
 
     // Admins/mods: remove submissions older than 2 months (huge data, not needed)
-    const subM = k.match(/^wmt_sub_[^_]+_(\d{4}-\d{2})$/);
-    if (isPriv && subM && subM[1] < cut) { remove.push(k); continue; }
+    const subM = k.match(/^wmt_sub_(.+?)_(\d{4}-\d{2})$/);
+    if (isPriv && subM && subM[2] < cut) { remove.push(k); continue; }
 
     // Everyone: remove gentest and test drafts older than 2 months
     const genM   = k.match(/^wmt_gentest_\w+_(\d{4}-\d{2})$/);
-    const draftM = k.match(/^wmt_test_draft_[^_]+_(\d{4}-\d{2})$/);
+    const draftM = k.match(/^wmt_test_draft_(.+?)_(\d{4}-\d{2})$/);
     if ((genM   && genM[1]   < cut) ||
-        (draftM && draftM[1] < cut)) {
+        (draftM && draftM[2] < cut)) {
       remove.push(k);
     }
   }
