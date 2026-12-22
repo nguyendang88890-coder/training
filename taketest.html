@@ -841,7 +841,7 @@ function startTimer(deadlineTs) {
     const m = Math.floor(diff % 3600000 / 60000);
     const s = Math.floor(diff % 60000 / 1000);
     val.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-    const cls = diff < 300000 ? 'warn' : diff < 3600000 ? '' : 'ok';
+    const cls = diff < 300000 ? 'warn' : 'ok';
     val.className  = 'timer-val ' + cls;
     box.className  = 'timer-box ' + cls;
   }
@@ -866,7 +866,7 @@ function submitTest() {
     const unansweredMCQ = mcq.filter(q=>!_answers[q.id]);
 
     if (unansweredMCQ.length > 0) {
-      const proceed = confirm(`You have ${unansweredMCQ.length} unanswered multiple-choice questions.Do you want to submit?`);
+      const proceed = confirm(`You have ${unansweredMCQ.length} unanswered multiple-choice question(s). Do you want to submit?`);
       if (!proceed) return;
     } else {
       if (!confirm('Confirm submission? You will not be able to edit after submitting.')) return;

@@ -611,7 +611,13 @@ function generateTest(month) {
 }
 
 function regenTest(m) {
-  if (!confirm(`Regenerate test for ${fmtMonth(m)}?Note: If trainees are currently taking the test, they may encounter errors. Regenerate before the test period begins.`)) return;
+  const cfg = getMC()[m];
+  const isActive = getStatus(cfg) === 'active';
+  if (isActive) {
+    if (!confirm(`⚠️ WARNING: The test for ${fmtMonth(m)} is currently ACTIVE — trainees may be taking it right now.\n\nRegenerating will change the question pool and may cause errors for users mid-test.\n\nAre you sure you want to regenerate?`)) return;
+  } else {
+    if (!confirm(`Regenerate test for ${fmtMonth(m)}?\n\nNote: If trainees are currently taking the test, they may encounter errors. Regenerate before the test period begins.`)) return;
+  }
   const r = generateTest(m);
   const msgs = [];
   if (r.bdcs?.error)   msgs.push('BD/CS: ' + r.bdcs.error);
@@ -619,7 +625,7 @@ function regenTest(m) {
   if (r.bdcs && !r.bdcs.error)   msgs.push(`✅ BD/CS: ${r.bdcs.mcq} MCQ (${r.bdcs.liet} Liet) + ${r.bdcs.essay} Essay`);
   if (r.others && !r.others.error) msgs.push(`✅ Others: ${r.others.mcq} MCQ`);
   if (!r.bdcs && !r.others) msgs.push('⚠️ No question bank uploaded yet.');
-  alert('Test generation result:' + msgs.join(''));
+  alert('Test generation result:\n' + msgs.join('\n'));
   renderSetupTab();
 }
 function getSubmission(un, month) {

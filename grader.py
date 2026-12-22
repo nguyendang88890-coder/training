@@ -230,6 +230,8 @@ class GraderHandler(http.server.BaseHTTPRequestHandler):
                     mcq_score += int(pts) if pts.is_integer() else pts
                 elif k.get('isLiet'):
                     liet_wrong += 1
+            if isinstance(mcq_score, float) and mcq_score.is_integer():
+                mcq_score = int(mcq_score)
             self.send_json(200, {
                 'mcqScore': mcq_score,
                 'lietWrong': liet_wrong,
@@ -267,7 +269,9 @@ class GraderHandler(http.server.BaseHTTPRequestHandler):
             except Exception:
                 pass
             dl_ts = parse_iso_ts(deadline)
-            if dl_ts is not None and time.time() <= dl_ts:
+            # Deadline must be explicitly set and already passed before revealing answers.
+            # If deadline is unknown (None), deny to prevent premature exposure.
+            if dl_ts is None or time.time() <= dl_ts:
                 self.send_json(200, {'allowed': False, 'deadline': deadline})
                 return
             keys_map = fetch_monthly_keys(group, month) or {}
