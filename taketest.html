@@ -708,7 +708,7 @@ function renderTest(deadlineTs) {
       <div class="test-header-info">
         <h2>${mc.title || 'Monthly Test'}</h2>
         <p>${_qbank.questions.length} questions &nbsp;·&nbsp; Total ${_qbank.totalPoints} pts
-          ${IS_BDCS ? '&nbsp;·&nbsp; Pass: '+(mc.passBDCS??250)+'/300, Max Liet: '+(mc.lietMax??10) : '&nbsp;·&nbsp; Pass: '+(mc.passOthers??70)+'/100'}
+          ${IS_BDCS ? '&nbsp;·&nbsp; Pass: '+(mc.passBDCS??250)+'/300, Max Liet: '+(mc.lietMax??2) : '&nbsp;·&nbsp; Pass: '+(mc.passOthers??70)+'/100'}
         </p>
       </div>
       <div class="test-timer">
