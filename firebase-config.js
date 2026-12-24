@@ -433,7 +433,10 @@ async function _syncCore() {
         `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`,
         `${prevDate.getFullYear()}-${String(prevDate.getMonth()+1).padStart(2,'0')}`,
       ];
-      const myGroup = (JSON.parse(localStorage.getItem('wmt_users_db') || '{}')?.[curUser]?.testGroup) || 'others';
+      const _udata  = JSON.parse(localStorage.getItem('wmt_users_db') || '{}')?.[curUser] || {};
+      const _d      = (_udata.department || '').toLowerCase();
+      const _dBDCS  = _d === 'bd' || _d === 'cs' || _d.includes('business dev') || _d.includes('customer serv') || _d.includes('sales');
+      const myGroup = _udata.testGroup === 'bdcs' ? 'bdcs' : _udata.testGroup === 'others' ? 'others' : (_dBDCS ? 'bdcs' : 'others');
       const groups  = hasBank ? ['bdcs', 'others'] : (myGroup === 'bdcs' ? ['bdcs'] : ['others']);
       await Promise.all(groups.flatMap(g =>
         months.map(async m => {
