@@ -528,7 +528,7 @@ function generateTest(month) {
   // BD/CS: 55 random MCQ (pinned MCQs always included first, up to 10 Liet, rest random) + 5 Essay = 60 questions
   const qbBDCS = getQBank('bdcs');
   if (qbBDCS?.questions?.length) {
-    const allMCQ      = qbBDCS.questions.filter(q=>q.type==='MCQ');
+    const allMCQ      = qbBDCS.questions.filter(q=>q.type==='MCQ' && Object.values(q.opts||{}).some(v=>v));
     const essayPool   = shuffle(qbBDCS.questions.filter(q=>q.type==='Essay'));
     const targetMCQ   = Math.min(TEST_QUOTA.bdcs.mcq, allMCQ.length);
 
@@ -580,7 +580,7 @@ function generateTest(month) {
   // Others: 25 random MCQ (pinned MCQs always included first, rest random from unpinned pool)
   const qbOthers = getQBank('others');
   if (qbOthers?.questions?.length) {
-    const allMCQ      = qbOthers.questions.filter(q=>q.type==='MCQ');
+    const allMCQ      = qbOthers.questions.filter(q=>q.type==='MCQ' && Object.values(q.opts||{}).some(v=>v));
     const targetMCQ   = Math.min(TEST_QUOTA.others.mcq, allMCQ.length);
     const pinnedMCQ   = allMCQ.filter(q => q.pinned).slice(0, targetMCQ);
     const unpinnedMCQ = shuffle(allMCQ.filter(q => !q.pinned));
@@ -826,6 +826,7 @@ function parseQBankFile(file, group, allowEssay) {
         if (!confirm(`⚠️ Points column not found!Detected headers: ${foundHdrs}Expected one of: Points, Điểm, Diem, Pts, ScoreAll questions will have 0 points. Continue anyway?`)) return;
       }
       const questions = [];
+      const skippedRows = [];
       for (let i=1; i<raw.length; i++) {
         const row = raw[i];
         const text = String(row[qCol]||'').trim();
@@ -834,16 +835,28 @@ function parseQBankFile(file, group, allowEssay) {
         const isEssay = allowEssay && (typeStr.includes('essay')||typeStr.includes('tự')||typeStr.includes('tu')||typeStr.includes('luận'));
         const lietStr = String(row[lietCol]||'').toLowerCase();
         const isLiet  = lietStr.includes('y')||lietStr.includes('có')||lietStr.includes('co')||lietStr==='1'||lietStr==='true';
+        const optA = String(row[aCol]||'').trim();
+        const optB = String(row[bCol]||'').trim();
+        const optC = String(row[cCol]||'').trim();
+        const optD = String(row[dCol]||'').trim();
+        // MCQ with no options is invalid — skip and warn
+        if (!isEssay && !optA && !optB && !optC && !optD) {
+          skippedRows.push(`Row ${i+1}: "${text.slice(0,60)}…" (MCQ but no options A/B/C/D)`);
+          continue;
+        }
         questions.push({
           id: i,
           text,
           type: isEssay ? 'Essay' : 'MCQ',
-          opts: isEssay ? null : { A:String(row[aCol]||''), B:String(row[bCol]||''), C:String(row[cCol]||''), D:String(row[dCol]||'') },
+          opts: isEssay ? null : { A:optA, B:optB, C:optC, D:optD },
           correct: isEssay ? null : String(row[ansCol]||'').toUpperCase().trim().charAt(0),
           points: parseFloat(row[ptsCol])||0,
           isLiet,
           rubric: String(row[rubricCol]||'')
         });
+      }
+      if (skippedRows.length) {
+        alert(`⚠️ ${skippedRows.length} row(s) skipped — MCQ type but no options (A/B/C/D) found:\n\n${skippedRows.slice(0,10).join('\n')}${skippedRows.length>10?`\n…and ${skippedRows.length-10} more`:''}\n\nPlease fill in A/B/C/D for these rows, or mark them as Essay type.`);
       }
       if (!questions.length) { alert('No questions could be parsed.'); return; }
       const totalPoints = questions.reduce((s,q)=>s+q.points,0);
