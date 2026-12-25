@@ -521,7 +521,17 @@ document.addEventListener('DOMContentLoaded', async function() {
 
   if (_existingSub?.questions?.length) {
     // Questions already locked — use user's specific set (prevents new random on reload)
-    const lockedQs = _existingSub.questions.map(_stripQ);
+    let lockedQs = _existingSub.questions.map(_stripQ);
+    // If test not yet submitted, silently drop any MCQ with no options (broken upload data)
+    if (!_existingSub.submittedAt) {
+      const cleaned = lockedQs.filter(q => q.type !== 'MCQ' || Object.values(q.opts||{}).some(v=>v));
+      if (cleaned.length < lockedQs.length) {
+        lockedQs = cleaned;
+        const updatedSub = { ..._existingSub, questions: cleaned };
+        try { localStorage.setItem('wmt_sub_'+CUR_USER+'_'+_currentMonth, JSON.stringify(updatedSub)); } catch(e) {}
+        if (window.FDB) FDB.ref(`submissions/${CUR_USER}/${_currentMonth}`).update({ questions: cleaned }).catch(()=>{});
+      }
+    }
     const lockedTotalPts = lockedQs.reduce((s,q)=>s+(q.points||0), 0);
     _qbank = { ..._qbank, questions: lockedQs, totalPoints: lockedTotalPts };
   } else if (_fixedUserTest?.questions?.length) {
